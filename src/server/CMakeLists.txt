@@ -18,3 +18,17 @@ add_library(server_net
   exchange_server.cpp)
 target_link_libraries(server_net PUBLIC server_core asio::asio nlohmann_json::nlohmann_json)
 target_link_libraries(server_net PRIVATE exchange_warnings)
+
+# server_marketdata: WebSocket market-data fan-out (Boost.Beast + Boost.Asio).
+# Kept as its own target so order-entry code (server_net, standalone Asio)
+# never sees a Boost header -- the two I/O stacks coexist but stay isolated.
+add_library(server_marketdata
+  marketdata/market_data_codec.cpp
+  marketdata/market_data_connection.cpp
+  marketdata/market_data_server.cpp)
+target_link_libraries(server_marketdata PUBLIC server_core Boost::headers nlohmann_json::nlohmann_json)
+target_link_libraries(server_marketdata PRIVATE exchange_warnings)
+
+# ExchangeServer composes both stacks (order entry + market data), so it's
+# the one place that links both server_net and server_marketdata.
+target_link_libraries(server_net PUBLIC server_marketdata)

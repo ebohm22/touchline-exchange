@@ -98,6 +98,12 @@ if(EXCHANGE_BUILD_SERVER)
   set(JSON_BuildTests OFF CACHE INTERNAL "")
   FetchContent_MakeAvailable(nlohmann_json)
 
+  # Boost (system-installed, e.g. `brew install boost`) is used ONLY by the
+  # market-data path (server_marketdata), for Beast's WebSocket support.
+  # Order entry keeps running on standalone Asio, untouched -- these are two
+  # separate io_context stacks that never share a type, by design.
+  find_package(Boost CONFIG REQUIRED)
+
   add_subdirectory(src/server)
 
   add_executable(exchange_server_main src/server_main.cpp)

@@ -44,7 +44,10 @@ if(EXCHANGE_BUILD_SERVER)
     server/test_protocol_codec.cpp
     server/test_symbol_registry.cpp
     server/test_connection_handler.cpp
-    server/test_integration_multi_client.cpp)
+    server/test_integration_multi_client.cpp
+    server/marketdata/test_market_data_codec.cpp
+    server/marketdata/test_market_data_connection.cpp
+    server/marketdata/test_market_data_server.cpp)
 
   target_link_libraries(server_tests PRIVATE
     server_net
