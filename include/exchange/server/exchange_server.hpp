@@ -14,6 +14,7 @@
 #include "exchange/server/marketdata/market_data_publisher.hpp"
 #include "exchange/server/marketdata/market_data_server.hpp"
 #include "exchange/server/order_router.hpp"
+#include "exchange/server/orderentry/order_entry_server.hpp"
 #include "exchange/server/outbound_sink.hpp"
 
 namespace exchange::server {
@@ -22,6 +23,7 @@ struct ExchangeServerConfig {
     std::filesystem::path symbol_registry_path;
     unsigned short port = 0;             // order-entry TCP port; 0 = OS-assigned
     unsigned short market_data_port = 0;  // WebSocket market-data port; 0 = OS-assigned
+    unsigned short order_entry_ws_port = 0;  // browser order-entry WebSocket port; 0 = OS-assigned
     std::size_t io_thread_count = 1;
     std::size_t market_data_queue_capacity = 500;  // per-subscriber bounded queue; tests may shrink this
 };
@@ -53,6 +55,7 @@ public:
 
     unsigned short port() const { return acceptor_.local_endpoint().port(); }
     unsigned short market_data_port() const { return market_data_server_->port(); }
+    unsigned short order_entry_ws_port() const { return order_entry_ws_server_->port(); }
 
 private:
     void do_accept();
@@ -60,9 +63,15 @@ private:
     ExchangeServerConfig config_;
     RecordingOutboundSink sink_;
     marketdata::MarketDataPublisher market_data_;
+    // Declared before the WS gateway below: the gateway binds a reference to
+    // it, so it must be constructed first. Shared with this class's own TCP
+    // acceptor -- both register on sink_ and need globally-unique session ids.
+    std::atomic<SessionId> next_session_id_{0};
     std::unique_ptr<OrderRouter> router_;
     std::unique_ptr<marketdata::MarketDataServer> market_data_server_;
     std::thread market_data_thread_;
+    std::unique_ptr<orderentry::OrderEntryWsServer> order_entry_ws_server_;
+    std::thread order_entry_ws_thread_;
     asio::io_context io_context_;
     // Keeps io_context_.run() alive even when there's momentarily no
     // outstanding accept/read/write work (e.g. between a client's natural
@@ -78,7 +87,6 @@ private:
     // way MarketDataServer's acceptor was confirmed to (ThreadSanitizer).
     asio::strand<asio::any_io_executor> accept_strand_;
     std::vector<std::thread> io_threads_;
-    std::atomic<SessionId> next_session_id_{0};
     std::mutex handlers_mutex_;
     std::vector<std::shared_ptr<ConnectionHandler>> handlers_;
     std::once_flag stop_once_;

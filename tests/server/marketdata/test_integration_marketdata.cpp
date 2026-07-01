@@ -103,7 +103,7 @@ private:
 TEST_CASE("01 two simultaneous subscribers receive an identical, correctly-ordered stream",
           "[marketdata-integration]") {
     auto registry_path = write_registry("dual_sub", {"ACME"});
-    RunningExchangeServer server(ExchangeServerConfig{registry_path, 0, 0, 2});
+    RunningExchangeServer server(ExchangeServerConfig{registry_path, 0, 0, 0, 2});
 
     boost::asio::io_context ws_io_1, ws_io_2;
     TestWsClient sub1(ws_io_1, server.market_data_port());
@@ -136,7 +136,7 @@ TEST_CASE("01 two simultaneous subscribers receive an identical, correctly-order
 TEST_CASE("02 a late subscriber gets an accurate snapshot and a gap-free incremental stream",
           "[marketdata-integration]") {
     auto registry_path = write_registry("late_sub", {"ACME"});
-    RunningExchangeServer server(ExchangeServerConfig{registry_path, 0, 0, 1});
+    RunningExchangeServer server(ExchangeServerConfig{registry_path, 0, 0, 0, 1});
 
     asio::io_context tcp_io;
     TestTcpClient trader(tcp_io, server.port());
@@ -163,7 +163,7 @@ TEST_CASE("02 a late subscriber gets an accurate snapshot and a gap-free increme
 
 TEST_CASE("03 a subscriber to symbol A receives nothing when symbol B trades", "[marketdata-integration]") {
     auto registry_path = write_registry("isolation", {"A", "B"});
-    RunningExchangeServer server(ExchangeServerConfig{registry_path, 0, 0, 2});
+    RunningExchangeServer server(ExchangeServerConfig{registry_path, 0, 0, 0, 2});
 
     boost::asio::io_context ws_io;
     TestWsClient sub_a(ws_io, server.market_data_port());
@@ -212,7 +212,7 @@ TEST_CASE("04 a subscriber whose queue overflows is disconnected, and the server
     // configuration.
     constexpr int kRestingOrders = 200;
     auto registry_path = write_registry("overflow_sub", {"ACME"});
-    ExchangeServerConfig config{registry_path, 0, 0, 2};
+    ExchangeServerConfig config{registry_path, 0, 0, 0, 2};
     config.market_data_queue_capacity = 1;  // tiny: overflows on the second event of any burst
     RunningExchangeServer server(config);
 

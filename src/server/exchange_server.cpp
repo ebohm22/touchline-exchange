@@ -20,6 +20,13 @@ ExchangeServer::ExchangeServer(ExchangeServerConfig config)
           marketdata::MarketDataServerConfig{config_.market_data_port, config_.io_thread_count,
                                               config_.market_data_queue_capacity},
           *router_, market_data_)),
+      // Constructed here too (eagerly bound acceptor -> port() usable
+      // immediately, same as the other two acceptors). Shares next_session_id_
+      // with this class's TCP acceptor so gateway and TCP sessions never
+      // collide on sink_.
+      order_entry_ws_server_(std::make_unique<orderentry::OrderEntryWsServer>(
+          orderentry::OrderEntryWsServerConfig{config_.order_entry_ws_port, config_.io_thread_count}, *router_,
+          sink_, next_session_id_)),
       work_guard_(asio::make_work_guard(io_context_)),
       acceptor_(io_context_, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), config_.port)),
       accept_strand_(asio::make_strand(acceptor_.get_executor())) {}
@@ -32,6 +39,9 @@ void ExchangeServer::run() {
     // both point at the same router_/market_data_ instances, but run() for
     // each blocks its own thread.
     market_data_thread_ = std::thread([this] { market_data_server_->run(); });
+    // The browser order-entry gateway is likewise its own io_context/thread
+    // pool, sharing only router_/sink_.
+    order_entry_ws_thread_ = std::thread([this] { order_entry_ws_server_->run(); });
 
     do_accept();
 
@@ -45,6 +55,7 @@ void ExchangeServer::run() {
         if (t.joinable()) t.join();
     }
     if (market_data_thread_.joinable()) market_data_thread_.join();
+    if (order_entry_ws_thread_.joinable()) order_entry_ws_thread_.join();
 }
 
 void ExchangeServer::do_accept() {
@@ -84,6 +95,10 @@ void ExchangeServer::stop() {
         // finish that before draining actors, so no late subscribe/publish
         // can race the actor threads being joined below.
         if (market_data_server_) market_data_server_->stop();
+        // The order-entry gateway can submit orders (route_new_order -> actor),
+        // so it must be fully stopped -- its connections closed -- before the
+        // actors are drained and joined below, exactly like the TCP handlers.
+        if (order_entry_ws_server_) order_entry_ws_server_->stop();
 
         std::vector<std::shared_ptr<ConnectionHandler>> handlers_copy;
         {

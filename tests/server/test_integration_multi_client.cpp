@@ -58,7 +58,7 @@ private:
 
 TEST_CASE("01 a client connects to a standalone server and gets an ack", "[exchange-server]") {
     auto registry_path = write_registry("basic", {"ACME"});
-    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 1});
+    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 0, 1});
 
     asio::io_context client_io;
     TestTcpClient client(client_io, server.port());
@@ -70,7 +70,7 @@ TEST_CASE("01 a client connects to a standalone server and gets an ack", "[excha
 
 TEST_CASE("02 multiple clients on multiple symbols get correct, isolated fills", "[exchange-server]") {
     auto registry_path = write_registry("multi", {"ACME", "BETA"});
-    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 2});
+    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 0, 2});
 
     asio::io_context io_a1, io_a2, io_b1, io_b2;
     TestTcpClient acme_seller(io_a1, server.port());
@@ -106,7 +106,7 @@ TEST_CASE("02 multiple clients on multiple symbols get correct, isolated fills",
 TEST_CASE("03 a malformed message from one client cannot disrupt another client's session",
           "[exchange-server]") {
     auto registry_path = write_registry("isolation", {"ACME"});
-    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 1});
+    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 0, 1});
 
     asio::io_context io1, io2;
     TestTcpClient bad_client(io1, server.port());
@@ -123,7 +123,7 @@ TEST_CASE("03 a malformed message from one client cannot disrupt another client'
 TEST_CASE("04 load smoke: many rapid orders to one symbol are all acked, no crash", "[exchange-server]") {
     constexpr int kOrders = 2000;
     auto registry_path = write_registry("load", {"ACME"});
-    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 2});
+    RunningServer server(ExchangeServerConfig{registry_path, 0, 0, 0, 2});
 
     asio::io_context client_io;
     TestTcpClient client(client_io, server.port());
