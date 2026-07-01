@@ -54,6 +54,10 @@ if(EXCHANGE_BUILD_SERVER)
     server_net
     Catch2::Catch2WithMain)
 
+  if(EXCHANGE_TSAN)
+    target_link_libraries(server_tests PRIVATE tsan_suppressions)
+  endif()
+
   target_compile_options(server_tests PRIVATE -Wall -Wextra)
 
   catch_discover_tests(server_tests)

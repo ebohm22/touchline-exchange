@@ -109,6 +109,9 @@ if(EXCHANGE_BUILD_SERVER)
   add_executable(exchange_server_main src/server_main.cpp)
   target_link_libraries(exchange_server_main PRIVATE server_net)
   target_link_libraries(exchange_server_main PRIVATE exchange_warnings)
+  if(EXCHANGE_TSAN)
+    target_link_libraries(exchange_server_main PRIVATE tsan_suppressions)
+  endif()
 endif()
 
 # --- Tests -------------------------------------------------------------------

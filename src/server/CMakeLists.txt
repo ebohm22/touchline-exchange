@@ -19,6 +19,16 @@ add_library(server_net
 target_link_libraries(server_net PUBLIC server_core asio::asio nlohmann_json::nlohmann_json)
 target_link_libraries(server_net PRIVATE exchange_warnings)
 
+# A static-library .o is only pulled into the final link if it resolves some
+# other undefined reference -- __tsan_default_suppressions is discovered by
+# the TSan runtime itself, not called from our code, so it must be linked
+# directly into each executable (not buried inside libserver_net.a) or the
+# linker drops it.
+if(EXCHANGE_TSAN)
+  add_library(tsan_suppressions OBJECT tsan_suppressions.cpp)
+  target_link_libraries(tsan_suppressions PRIVATE exchange_warnings)
+endif()
+
 # server_marketdata: WebSocket market-data fan-out (Boost.Beast + Boost.Asio).
 # Kept as its own target so order-entry code (server_net, standalone Asio)
 # never sees a Boost header -- the two I/O stacks coexist but stay isolated.
