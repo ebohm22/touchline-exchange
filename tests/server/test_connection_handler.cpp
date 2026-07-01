@@ -63,7 +63,8 @@ private:
 class TestServer {
 public:
     TestServer(OrderRouter& router, OutboundSink& sink, SessionId session_id)
-        : acceptor_(io_, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), 0)) {
+        : work_guard_(asio::make_work_guard(io_)),
+          acceptor_(io_, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), 0)) {
         acceptor_.async_accept([this, &router, &sink, session_id](std::error_code ec, asio::ip::tcp::socket socket) {
             if (ec) return;
             handler_ = std::make_shared<ConnectionHandler>(std::move(socket), router, sink, session_id);
@@ -83,6 +84,13 @@ public:
             handler_->shutdown([&closed] { closed.set_value(); });
             future.wait();
         }
+        // Without work_guard_, io_.run() can return on its own "out of work"
+        // as soon as the client's socket closes naturally (this harness only
+        // ever accepts one connection) -- if that happens before the
+        // shutdown() above is even called, thread_ has already exited run()
+        // and nothing is left to service that posted close, so future.wait()
+        // above would hang forever.
+        work_guard_.reset();
         io_.stop();
         if (thread_.joinable()) thread_.join();
     }
@@ -92,6 +100,7 @@ public:
 
 private:
     asio::io_context io_;
+    asio::executor_work_guard<asio::io_context::executor_type> work_guard_;
     asio::ip::tcp::acceptor acceptor_;
     std::shared_ptr<ConnectionHandler> handler_;
     std::thread thread_;
