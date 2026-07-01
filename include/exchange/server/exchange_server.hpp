@@ -11,6 +11,8 @@
 #include <asio.hpp>
 
 #include "exchange/server/connection_handler.hpp"
+#include "exchange/server/marketdata/market_data_publisher.hpp"
+#include "exchange/server/marketdata/market_data_server.hpp"
 #include "exchange/server/order_router.hpp"
 #include "exchange/server/outbound_sink.hpp"
 
@@ -18,8 +20,10 @@ namespace exchange::server {
 
 struct ExchangeServerConfig {
     std::filesystem::path symbol_registry_path;
-    unsigned short port = 0;  // 0 = let the OS pick an ephemeral port
+    unsigned short port = 0;             // order-entry TCP port; 0 = OS-assigned
+    unsigned short market_data_port = 0;  // WebSocket market-data port; 0 = OS-assigned
     std::size_t io_thread_count = 1;
+    std::size_t market_data_queue_capacity = 500;  // per-subscriber bounded queue; tests may shrink this
 };
 
 // The top-level process wiring: loads the symbol registry, builds the
@@ -48,13 +52,17 @@ public:
     void stop();
 
     unsigned short port() const { return acceptor_.local_endpoint().port(); }
+    unsigned short market_data_port() const { return market_data_server_->port(); }
 
 private:
     void do_accept();
 
     ExchangeServerConfig config_;
     RecordingOutboundSink sink_;
+    marketdata::MarketDataPublisher market_data_;
     std::unique_ptr<OrderRouter> router_;
+    std::unique_ptr<marketdata::MarketDataServer> market_data_server_;
+    std::thread market_data_thread_;
     asio::io_context io_context_;
     // Keeps io_context_.run() alive even when there's momentarily no
     // outstanding accept/read/write work (e.g. between a client's natural
@@ -63,6 +71,12 @@ private:
     // shutdown task posted afterward would never be serviced by any thread.
     asio::executor_work_guard<asio::io_context::executor_type> work_guard_;
     asio::ip::tcp::acceptor acceptor_;
+    // Serializes acceptor_.close() (stop(), called from an arbitrary thread)
+    // against do_accept()'s own re-arming async_accept() (which can run on
+    // any io thread when io_thread_count > 1) -- both touch the acceptor's
+    // internal socket state, and closing without this would race the same
+    // way MarketDataServer's acceptor was confirmed to (ThreadSanitizer).
+    asio::strand<asio::any_io_executor> accept_strand_;
     std::vector<std::thread> io_threads_;
     std::atomic<SessionId> next_session_id_{0};
     std::mutex handlers_mutex_;

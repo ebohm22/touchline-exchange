@@ -9,14 +9,29 @@ namespace exchange::server {
 
 ExchangeServer::ExchangeServer(ExchangeServerConfig config)
     : config_(std::move(config)),
+      // Loaded eagerly (fail-fast, same rationale as symbol_registry's own
+      // hard-failure policy) -- also what makes it safe to construct
+      // market_data_server_ here too, so its acceptor is bound and its
+      // port() is callable immediately, mirroring order entry's own
+      // acceptor_ below (both must be usable before run() is ever called).
+      router_(std::make_unique<OrderRouter>(load_symbol_registry(config_.symbol_registry_path), sink_,
+                                             market_data_)),
+      market_data_server_(std::make_unique<marketdata::MarketDataServer>(
+          marketdata::MarketDataServerConfig{config_.market_data_port, config_.io_thread_count,
+                                              config_.market_data_queue_capacity},
+          *router_, market_data_)),
       work_guard_(asio::make_work_guard(io_context_)),
-      acceptor_(io_context_, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), config_.port)) {}
+      acceptor_(io_context_, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), config_.port)),
+      accept_strand_(asio::make_strand(acceptor_.get_executor())) {}
 
 ExchangeServer::~ExchangeServer() { stop(); }
 
 void ExchangeServer::run() {
-    SymbolRegistry registry = load_symbol_registry(config_.symbol_registry_path);
-    router_ = std::make_unique<OrderRouter>(std::move(registry), sink_);
+    // The WebSocket market-data stack is a deliberately separate io_context
+    // and thread pool from order entry's (see market_data_server.hpp) --
+    // both point at the same router_/market_data_ instances, but run() for
+    // each blocks its own thread.
+    market_data_thread_ = std::thread([this] { market_data_server_->run(); });
 
     do_accept();
 
@@ -29,10 +44,12 @@ void ExchangeServer::run() {
     for (auto& t : io_threads_) {
         if (t.joinable()) t.join();
     }
+    if (market_data_thread_.joinable()) market_data_thread_.join();
 }
 
 void ExchangeServer::do_accept() {
-    acceptor_.async_accept([this](std::error_code ec, asio::ip::tcp::socket socket) {
+    acceptor_.async_accept(
+        asio::bind_executor(accept_strand_, [this](std::error_code ec, asio::ip::tcp::socket socket) {
         if (ec) return;  // acceptor closed (stop() in progress) or a transient error
 
         SessionId session_id = next_session_id_.fetch_add(1);
@@ -44,13 +61,29 @@ void ExchangeServer::do_accept() {
         handler->start();
 
         do_accept();
-    });
+    }));
 }
 
 void ExchangeServer::stop() {
     std::call_once(stop_once_, [this] {
-        std::error_code ec;
-        acceptor_.close(ec);  // stop accepting new connections first
+        // acceptor_.close() must run on accept_strand_, the same strand
+        // do_accept()'s re-arming async_accept() uses -- calling close()
+        // directly from this (arbitrary) thread would race a concurrent
+        // re-arm on a different io thread (the same class of bug confirmed
+        // by ThreadSanitizer on MarketDataServer's acceptor).
+        std::promise<void> acceptor_closed;
+        asio::post(accept_strand_, [this, &acceptor_closed] {
+            std::error_code ec;
+            acceptor_.close(ec);
+            acceptor_closed.set_value();
+        });
+        acceptor_closed.get_future().wait();
+
+        // Market data has its own independent shutdown sequence (accept,
+        // then close its connections, then stop its own io_context) --
+        // finish that before draining actors, so no late subscribe/publish
+        // can race the actor threads being joined below.
+        if (market_data_server_) market_data_server_->stop();
 
         std::vector<std::shared_ptr<ConnectionHandler>> handlers_copy;
         {
