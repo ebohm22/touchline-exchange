@@ -14,7 +14,8 @@ add_executable(unit_tests
   server/test_order_id_allocator.cpp
   server/test_outbound_sink.cpp
   server/test_symbol_engine_actor.cpp
-  server/test_order_router.cpp)
+  server/test_order_router.cpp
+  server/marketdata/test_market_data_publisher.cpp)
 
 target_link_libraries(unit_tests PRIVATE
   matching_engine

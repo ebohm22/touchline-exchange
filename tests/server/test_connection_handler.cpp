@@ -16,6 +16,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "exchange/server/connection_handler.hpp"
+#include "exchange/server/marketdata/market_data_publisher.hpp"
 #include "exchange/server/order_router.hpp"
 #include "exchange/server/outbound_sink.hpp"
 
@@ -100,7 +101,8 @@ private:
 
 TEST_CASE("01 a valid new_order line gets an ack line back", "[connection-handler]") {
     RecordingOutboundSink sink;
-    OrderRouter router(SymbolRegistry{{"ACME"}}, sink);
+    marketdata::MarketDataPublisher market_data;
+    OrderRouter router(SymbolRegistry{{"ACME"}}, sink, market_data);
     TestServer server(router, sink, 1);
 
     asio::io_context client_io;
@@ -114,7 +116,8 @@ TEST_CASE("01 a valid new_order line gets an ack line back", "[connection-handle
 
 TEST_CASE("02 a malformed line gets a reject and the connection stays usable", "[connection-handler]") {
     RecordingOutboundSink sink;
-    OrderRouter router(SymbolRegistry{{"ACME"}}, sink);
+    marketdata::MarketDataPublisher market_data;
+    OrderRouter router(SymbolRegistry{{"ACME"}}, sink, market_data);
     TestServer server(router, sink, 1);
 
     asio::io_context client_io;
@@ -133,7 +136,8 @@ TEST_CASE("02 a malformed line gets a reject and the connection stays usable", "
 
 TEST_CASE("03 an unknown symbol gets a reject, not a crash", "[connection-handler]") {
     RecordingOutboundSink sink;
-    OrderRouter router(SymbolRegistry{{"ACME"}}, sink);
+    marketdata::MarketDataPublisher market_data;
+    OrderRouter router(SymbolRegistry{{"ACME"}}, sink, market_data);
     TestServer server(router, sink, 1);
 
     asio::io_context client_io;
@@ -147,7 +151,8 @@ TEST_CASE("03 an unknown symbol gets a reject, not a crash", "[connection-handle
 
 TEST_CASE("04 a line split across two TCP writes is still framed correctly", "[connection-handler]") {
     RecordingOutboundSink sink;
-    OrderRouter router(SymbolRegistry{{"ACME"}}, sink);
+    marketdata::MarketDataPublisher market_data;
+    OrderRouter router(SymbolRegistry{{"ACME"}}, sink, market_data);
     TestServer server(router, sink, 1);
 
     asio::io_context client_io;
@@ -161,7 +166,8 @@ TEST_CASE("04 a line split across two TCP writes is still framed correctly", "[c
 
 TEST_CASE("05 a crossing order delivers a fill line asynchronously", "[connection-handler]") {
     RecordingOutboundSink sink;
-    OrderRouter router(SymbolRegistry{{"ACME"}}, sink);
+    marketdata::MarketDataPublisher market_data;
+    OrderRouter router(SymbolRegistry{{"ACME"}}, sink, market_data);
     TestServer server(router, sink, 1);
 
     asio::io_context client_io;

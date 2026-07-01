@@ -114,3 +114,58 @@ TEST_CASE("07 size() reflects pending items for backpressure logging", "[queue]"
     q.pop();
     REQUIRE(q.size() == 1);
 }
+
+TEST_CASE("08 default-constructed queue is unbounded: try_push always succeeds", "[queue]") {
+    ThreadSafeQueue<int> q;
+    for (int i = 0; i < 10000; ++i) {
+        REQUIRE(q.try_push(i));
+    }
+    REQUIRE(q.size() == 10000);
+}
+
+TEST_CASE("09 a bounded queue's try_push fails once at capacity", "[queue]") {
+    ThreadSafeQueue<int> q(2);
+    REQUIRE(q.try_push(1));
+    REQUIRE(q.try_push(2));
+    REQUIRE_FALSE(q.try_push(3));
+    REQUIRE(q.size() == 2);
+}
+
+TEST_CASE("10 try_push succeeds again once the queue drains below capacity", "[queue]") {
+    ThreadSafeQueue<int> q(2);
+    REQUIRE(q.try_push(1));
+    REQUIRE(q.try_push(2));
+    REQUIRE_FALSE(q.try_push(3));
+
+    REQUIRE(q.pop() == std::optional<int>(1));
+    REQUIRE(q.try_push(4));
+}
+
+TEST_CASE("11 try_push on a shut-down queue is a no-op, returns false", "[queue]") {
+    ThreadSafeQueue<int> q;
+    q.shutdown();
+    REQUIRE_FALSE(q.try_push(1));
+    REQUIRE(q.size() == 0);
+}
+
+TEST_CASE("12 try_pop never blocks: returns nullopt immediately on an empty queue", "[queue]") {
+    ThreadSafeQueue<int> q;
+    REQUIRE(q.try_pop() == std::nullopt);
+}
+
+TEST_CASE("13 try_pop drains FIFO, same order as blocking pop", "[queue]") {
+    ThreadSafeQueue<int> q;
+    q.push(1);
+    q.push(2);
+    REQUIRE(q.try_pop() == std::optional<int>(1));
+    REQUIRE(q.try_pop() == std::optional<int>(2));
+    REQUIRE(q.try_pop() == std::nullopt);
+}
+
+TEST_CASE("14 try_pop on a shut-down, drained queue returns nullopt, not a hang", "[queue]") {
+    ThreadSafeQueue<int> q;
+    q.push(1);
+    q.shutdown();
+    REQUIRE(q.try_pop() == std::optional<int>(1));
+    REQUIRE(q.try_pop() == std::nullopt);
+}

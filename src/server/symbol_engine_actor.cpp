@@ -1,5 +1,6 @@
 #include "exchange/server/symbol_engine_actor.hpp"
 
+#include <set>
 #include <utility>
 
 #include "exchange/server/log.hpp"
@@ -12,8 +13,13 @@ namespace {
 constexpr std::size_t kQueueBackpressureWarningThreshold = 10'000;
 }  // namespace
 
-SymbolEngineActor::SymbolEngineActor(std::string symbol, OutboundSink& sink)
-    : symbol_(std::move(symbol)), sink_(sink), engine_(), worker_([this] { run(); }) {}
+SymbolEngineActor::SymbolEngineActor(std::string symbol, OutboundSink& sink,
+                                      marketdata::MarketDataPublisher& market_data)
+    : symbol_(std::move(symbol)),
+      sink_(sink),
+      market_data_(market_data),
+      engine_(),
+      worker_([this] { run(); }) {}
 
 SymbolEngineActor::~SymbolEngineActor() { request_shutdown(); }
 
@@ -30,6 +36,15 @@ void SymbolEngineActor::cancel(exchange::OrderId router_id) {
     queue_.push(ActorMessage{CancelMsg{router_id}});
 }
 
+void SymbolEngineActor::subscribe(SessionId session, marketdata::MarketDataDeliverFn deliver,
+                                   std::size_t depth) {
+    queue_.push(ActorMessage{SubscribeMsg{session, std::move(deliver), depth}});
+}
+
+void SymbolEngineActor::unsubscribe(SessionId session) {
+    queue_.push(ActorMessage{UnsubscribeMsg{session}});
+}
+
 void SymbolEngineActor::request_shutdown() {
     if (shutdown_requested_) return;
     shutdown_requested_ = true;
@@ -44,8 +59,12 @@ void SymbolEngineActor::run() {
                 using T = std::decay_t<decltype(m)>;
                 if constexpr (std::is_same_v<T, SubmitMsg>) {
                     handle_submit(m);
-                } else {
+                } else if constexpr (std::is_same_v<T, CancelMsg>) {
                     handle_cancel(m);
+                } else if constexpr (std::is_same_v<T, SubscribeMsg>) {
+                    handle_subscribe(m);
+                } else {
+                    handle_unsubscribe(m);
                 }
             },
             *msg);
@@ -64,14 +83,23 @@ void SymbolEngineActor::handle_submit(const SubmitMsg& msg) {
     log_event("acked", msg.router_id, symbol_);
     sink_.publish_for_order(msg.router_id, OutboundAck{msg.router_id});
 
+    exchange::Side resting_side = (msg.req.side == exchange::Side::Buy) ? exchange::Side::Sell : exchange::Side::Buy;
+    std::set<exchange::Price> touched_resting_levels;
     for (const auto& fill : result.fills) {
         log_event("filled", msg.router_id, symbol_ + " qty=" + std::to_string(fill.trade_qty));
         apply_fill(fill, msg.router_id);
+        publish_trade(fill.trade_price, fill.trade_qty);
+        touched_resting_levels.insert(fill.trade_price);
+    }
+    for (exchange::Price price : touched_resting_levels) {
+        publish_book_update(resting_side, price);
     }
 
     if (result.resting_qty > 0) {
         engine_id_by_router_id_[msg.router_id] = result.id;
-        resting_by_engine_id_[result.id] = RestingEntry{msg.router_id, result.resting_qty};
+        resting_by_engine_id_[result.id] =
+            RestingEntry{msg.router_id, result.resting_qty, msg.req.side, msg.req.price};
+        publish_book_update(msg.req.side, msg.req.price);
     }
 }
 
@@ -106,11 +134,54 @@ void SymbolEngineActor::handle_cancel(const CancelMsg& msg) {
     if (it == engine_id_by_router_id_.end()) return;
 
     exchange::OrderId engine_id = it->second;
+    auto resting_it = resting_by_engine_id_.find(engine_id);
     if (engine_.cancel_order(engine_id)) {
-        resting_by_engine_id_.erase(engine_id);
+        exchange::Side side = resting_it->second.side;
+        exchange::Price price = resting_it->second.price;
+        resting_by_engine_id_.erase(resting_it);
         engine_id_by_router_id_.erase(it);
         sink_.forget_order(msg.router_id);
+        publish_book_update(side, price);
     }
+}
+
+void SymbolEngineActor::handle_subscribe(const SubscribeMsg& msg) {
+    exchange::BookSnapshot snapshot = engine_.get_book_snapshot(msg.depth);
+    // market_sequence_'s current value (before any increment) is exactly
+    // "the sequence of the most recently published event" -- the snapshot
+    // and the live feed share one counter, so the first live event this
+    // subscriber sees afterward is always this value + 1, with no gap.
+    msg.deliver(marketdata::MarketDataEvent{marketdata::SnapshotEvent{
+        symbol_, market_sequence_, std::move(snapshot.bids), std::move(snapshot.asks)}});
+    market_data_.subscribe(symbol_, msg.session, msg.deliver);
+}
+
+void SymbolEngineActor::handle_unsubscribe(const UnsubscribeMsg& msg) {
+    market_data_.unsubscribe(symbol_, msg.session);
+}
+
+std::uint64_t SymbolEngineActor::next_market_sequence() { return ++market_sequence_; }
+
+exchange::Qty SymbolEngineActor::level_qty_at(exchange::Side side, exchange::Price price) {
+    exchange::BookSnapshot snapshot = engine_.get_book_snapshot();
+    const auto& levels = (side == exchange::Side::Buy) ? snapshot.bids : snapshot.asks;
+    for (const auto& level : levels) {
+        if (level.price == price) return level.aggregate_qty;
+    }
+    return 0;
+}
+
+void SymbolEngineActor::publish_trade(exchange::Price price, exchange::Qty qty) {
+    market_data_.publish(symbol_,
+                          marketdata::MarketDataEvent{marketdata::TradeEvent{
+                              symbol_, next_market_sequence(), price, qty}});
+}
+
+void SymbolEngineActor::publish_book_update(exchange::Side side, exchange::Price price) {
+    exchange::Qty qty = level_qty_at(side, price);
+    market_data_.publish(symbol_,
+                          marketdata::MarketDataEvent{marketdata::BookUpdateEvent{
+                              symbol_, next_market_sequence(), side, price, qty}});
 }
 
 }  // namespace exchange::server

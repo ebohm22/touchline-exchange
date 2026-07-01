@@ -4,10 +4,11 @@
 
 namespace exchange::server {
 
-OrderRouter::OrderRouter(SymbolRegistry registry, OutboundSink& sink)
-    : registry_order_(std::move(registry.symbols)), sink_(sink) {
+OrderRouter::OrderRouter(SymbolRegistry registry, OutboundSink& sink,
+                          marketdata::MarketDataPublisher& market_data)
+    : registry_order_(std::move(registry.symbols)), sink_(sink), market_data_(market_data) {
     for (const auto& symbol : registry_order_) {
-        actors_.emplace(symbol, std::make_unique<SymbolEngineActor>(symbol, sink_));
+        actors_.emplace(symbol, std::make_unique<SymbolEngineActor>(symbol, sink_, market_data_));
     }
 }
 
@@ -31,6 +32,25 @@ RouteResult OrderRouter::route_cancel(const std::string& symbol, exchange::Order
         return RouteResult::UnknownSymbol;
     }
     it->second->cancel(router_id);
+    return RouteResult::Routed;
+}
+
+RouteResult OrderRouter::route_subscribe(const std::string& symbol, SessionId session,
+                                          marketdata::MarketDataDeliverFn deliver, std::size_t depth) {
+    auto it = actors_.find(symbol);
+    if (it == actors_.end()) {
+        return RouteResult::UnknownSymbol;
+    }
+    it->second->subscribe(session, std::move(deliver), depth);
+    return RouteResult::Routed;
+}
+
+RouteResult OrderRouter::route_unsubscribe(const std::string& symbol, SessionId session) {
+    auto it = actors_.find(symbol);
+    if (it == actors_.end()) {
+        return RouteResult::UnknownSymbol;
+    }
+    it->second->unsubscribe(session);
     return RouteResult::Routed;
 }
 

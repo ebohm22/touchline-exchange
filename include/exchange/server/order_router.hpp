@@ -29,7 +29,7 @@ enum class RouteResult : std::uint8_t { Routed, UnknownSymbol };
 // ids are unique across every symbol.
 class OrderRouter {
 public:
-    OrderRouter(SymbolRegistry registry, OutboundSink& sink);
+    OrderRouter(SymbolRegistry registry, OutboundSink& sink, marketdata::MarketDataPublisher& market_data);
 
     // Assigns the global id (only for a known symbol -- an unknown-symbol
     // route consumes no id) and dispatches.
@@ -39,12 +39,24 @@ public:
 
     RouteResult route_cancel(const std::string& symbol, exchange::OrderId router_id);
 
+    // Queues the subscribe request through the target symbol's actor, so the
+    // snapshot-then-join-live-list step happens atomically on that actor's
+    // own thread (see SymbolEngineActor::subscribe).
+    RouteResult route_subscribe(const std::string& symbol, SessionId session,
+                                 marketdata::MarketDataDeliverFn deliver, std::size_t depth);
+
+    // Also queued through the actor (not applied immediately): a subscribe
+    // immediately followed by an unsubscribe for the same session must be
+    // processed in that order, never the reverse.
+    RouteResult route_unsubscribe(const std::string& symbol, SessionId session);
+
     // Shuts down every actor, in registry order.
     void shutdown_all();
 
 private:
     std::vector<std::string> registry_order_;
     OutboundSink& sink_;
+    marketdata::MarketDataPublisher& market_data_;
     OrderIdAllocator id_allocator_;
     std::unordered_map<std::string, std::unique_ptr<SymbolEngineActor>> actors_;
 };
