@@ -3,21 +3,28 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>my-exchange · live</title>
+  <title>Fantasy EPL Exchange · live</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <h1>my-exchange</h1>
+    <h1>Fantasy EPL Exchange</h1>
     <div class="symbol-picker">
-      <label for="symbol">Symbol</label>
+      <label for="symbol">Club</label>
       <select id="symbol"></select>
+    </div>
+    <div class="broker-bar">
+      <span id="broker-name" class="broker-name muted">not signed in</span>
+      <span id="broker-cash" class="broker-metric"></span>
+      <span id="broker-networth" class="broker-metric"></span>
+      <button type="button" id="signin-btn">Sign in</button>
     </div>
     <div class="conn-status">
       <span id="md-status" class="pill" data-state="down">market data</span>
       <span id="oe-status" class="pill" data-state="down">order entry</span>
     </div>
   </header>
+  <div id="toast" class="toast" hidden></div>
 
   <main>
     <!-- Depth ladder: a pure render of the market-data book state. -->
@@ -79,6 +86,23 @@
     <section class="panel mine-panel">
       <h2>My activity</h2>
       <ul id="mine-list" class="mine-list"></ul>
+    </section>
+
+    <!-- My portfolio: cash + share positions, pushed by the gateway on every
+         one of my own fills (never inferred from the public feed). -->
+    <section class="panel portfolio-panel">
+      <h2>My portfolio</h2>
+      <p id="portfolio-empty" class="empty">Sign in to see your holdings.</p>
+      <table class="portfolio" id="portfolio-table" hidden>
+        <thead><tr><th>Club</th><th class="num">Shares</th></tr></thead>
+        <tbody id="portfolio-body"></tbody>
+      </table>
+    </section>
+
+    <!-- Leaderboard: net worth across brokers, valued at last-traded prices. -->
+    <section class="panel leaderboard-panel">
+      <h2>Leaderboard <button type="button" id="refresh-leaderboard" class="link-btn">refresh</button></h2>
+      <ol id="leaderboard-list" class="leaderboard-list"></ol>
     </section>
   </main>
 

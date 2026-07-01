@@ -150,3 +150,39 @@ input[type="number"] { width: 140px; }
   font-size: 11px; padding: 2px 8px; cursor: pointer;
 }
 .mine-item button.cancel:hover { color: var(--ask); border-color: var(--ask); }
+
+/* ---- Phase 6: broker session, portfolio, leaderboard --------------------- */
+.broker-bar { display: flex; align-items: center; gap: 12px; }
+.broker-name { font-weight: 600; }
+.broker-metric { color: var(--muted); font-variant-numeric: tabular-nums; }
+.broker-bar button {
+  background: var(--accent); color: #fff; border: none; border-radius: 4px;
+  padding: 4px 12px; cursor: pointer; font-size: 13px;
+}
+.broker-bar button:hover { filter: brightness(1.1); }
+
+.link-btn {
+  background: none; border: none; color: var(--accent);
+  font-size: 12px; cursor: pointer; padding: 0; margin-left: 8px;
+}
+.link-btn:hover { text-decoration: underline; }
+
+.portfolio { width: 100%; border-collapse: collapse; }
+.portfolio th, .portfolio td { padding: 4px 8px; border-bottom: 1px solid var(--panel-border); }
+.portfolio th { color: var(--muted); text-align: left; font-weight: 500; }
+
+.leaderboard-list { list-style: none; margin: 0; padding: 0; counter-reset: rank; }
+.lb-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 5px 8px; border-bottom: 1px solid var(--panel-border);
+  font-variant-numeric: tabular-nums;
+}
+.lb-row::before { counter-increment: rank; content: counter(rank) "."; color: var(--muted); margin-right: 8px; }
+.lb-row.me { background: rgba(56, 139, 253, 0.12); border-radius: 4px; }
+
+.toast {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+  background: var(--ask-dim); color: var(--text);
+  border: 1px solid var(--ask); border-radius: 6px;
+  padding: 8px 16px; font-size: 13px; z-index: 10;
+}

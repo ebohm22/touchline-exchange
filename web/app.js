@@ -7,10 +7,11 @@
 // replaying the server's own snapshot+increment protocol.
 
 // ---- configuration ---------------------------------------------------------
-// The tradeable symbols. This mirrors config/symbols.json on the server -- it
-// is static configuration, not inferred state. Edit both together if the
-// registry changes (there is deliberately no "list symbols" wire message).
-const SYMBOLS = ["ALPHA", "BETA", "GAMMA", "DELTA", "EPSILON"];
+// The tradeable clubs. This mirrors config/clubs.json on the server -- it is
+// static configuration, not inferred state. Edit both together if the listing
+// changes (there is deliberately no "list symbols" wire message).
+const SYMBOLS = ["LIV", "ARS", "MCI", "CHE", "NEW", "AVL", "NFO", "BHA", "BOU", "BRE",
+                 "FUL", "CRY", "EVE", "WHU", "MUN", "WOL", "TOT", "LEI", "IPS", "SOU"];
 
 const HOST = location.hostname || "localhost";
 const MARKET_DATA_URL = `ws://${HOST}:9001`;
@@ -244,8 +245,26 @@ function afterActivityChange() {
 }
 
 function handleOrderEntry(msg) {
+  // Phase 6 brokerage messages first (account/portfolio/leaderboard), then the
+  // per-order ack/fill/reject flow below.
+  if (msg.type === "welcome") { onWelcome(msg); return; }
+  if (msg.type === "portfolio") { renderPortfolio(msg); requestLeaderboard(); return; }
+  if (msg.type === "leaderboard") { renderLeaderboard(msg); return; }
+
   const rec = msg.client_tag != null ? myOrders.get(msg.client_tag)
             : (msg.order_id != null ? myOrderByServerId.get(msg.order_id) : null);
+
+  if (msg.type === "reject" && msg.reason && !rec) {
+    // A gateway-level reject not tied to one of our orders (auth/freeze/etc.).
+    if (msg.reason === "authentication_failed") {
+      // Stored credential is stale (e.g. server restarted fresh) -- forget it so
+      // the user can sign up again.
+      localStorage.removeItem(STORAGE_KEY);
+      broker = null;
+      renderBrokerBar();
+    }
+    showToast(prettyReason(msg.reason));
+  }
 
   if (msg.type === "ack") {
     if (rec) {
@@ -264,6 +283,7 @@ function handleOrderEntry(msg) {
     // price/qty) is attributed to the most recent still-pending order.
     const target = rec || newestPending();
     if (target) target.status = "rejected";
+    if (rec && msg.reason) showToast(prettyReason(msg.reason));
   }
   afterActivityChange();
 }
@@ -274,6 +294,126 @@ function newestPending() {
     if (r.status === "pending" && (!best || r.seq > best.seq)) best = r;
   }
   return best;
+}
+
+// ---- broker session (Phase 6) ----------------------------------------------
+// A persisted broker identity so a dropped-and-restored connection recovers
+// without a page reload: on every (re)connect we re-authenticate with the stored
+// token; first-time users sign up. Own-account attribution stays server-side --
+// this only carries the credential.
+const STORAGE_KEY = "epl-exchange-broker";
+let broker = loadBroker();  // { account_id, token, broker_name } | null
+
+function loadBroker() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+}
+function saveBroker(b) {
+  broker = b;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(b));
+}
+
+// Called when the order-entry socket (re)connects.
+function onOrderEntryReady() {
+  if (broker) {
+    oeSocket.send({ type: "authenticate", account_id: broker.account_id, token: broker.token });
+  } else {
+    renderBrokerBar();
+  }
+}
+
+function signUp() {
+  const name = (prompt("Choose a broker name:") || "").trim();
+  if (!name) return;
+  oeSocket.send({ type: "signup", broker_name: name });
+}
+
+function onWelcome(msg) {
+  // signup returns a token (persist it); authenticate does not (keep the old).
+  saveBroker({
+    account_id: msg.account_id,
+    token: msg.token != null ? msg.token : (broker ? broker.token : null),
+    broker_name: msg.broker_name != null ? msg.broker_name : (broker ? broker.broker_name : `#${msg.account_id}`),
+  });
+  renderBrokerBar();
+  oeSocket.send({ type: "get_portfolio" });
+  requestLeaderboard();
+}
+
+// ---- portfolio + leaderboard rendering -------------------------------------
+const brokerNameEl = document.getElementById("broker-name");
+const brokerCashEl = document.getElementById("broker-cash");
+const brokerNetWorthEl = document.getElementById("broker-networth");
+const signinBtn = document.getElementById("signin-btn");
+const portfolioEmpty = document.getElementById("portfolio-empty");
+const portfolioTable = document.getElementById("portfolio-table");
+const portfolioBody = document.getElementById("portfolio-body");
+const leaderboardList = document.getElementById("leaderboard-list");
+
+const money = (cents) => "$" + (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function renderBrokerBar() {
+  if (broker) {
+    brokerNameEl.textContent = broker.broker_name;
+    brokerNameEl.classList.remove("muted");
+    signinBtn.hidden = true;
+  } else {
+    brokerNameEl.textContent = "not signed in";
+    brokerNameEl.classList.add("muted");
+    signinBtn.hidden = false;
+    brokerCashEl.textContent = "";
+    brokerNetWorthEl.textContent = "";
+  }
+}
+
+function renderPortfolio(msg) {
+  brokerCashEl.textContent = "cash " + money(msg.cash);
+  brokerNetWorthEl.textContent = "net worth " + money(msg.net_worth.total);
+  const positions = msg.positions || [];
+  if (positions.length === 0) {
+    portfolioTable.hidden = true;
+    portfolioEmpty.style.display = "block";
+    portfolioEmpty.textContent = "No positions yet.";
+    return;
+  }
+  portfolioEmpty.style.display = "none";
+  portfolioTable.hidden = false;
+  portfolioBody.innerHTML = positions
+    .slice()
+    .sort((a, b) => a.symbol.localeCompare(b.symbol))
+    .map((p) => `<tr><td>${p.symbol}</td><td class="num">${p.qty}</td></tr>`)
+    .join("");
+}
+
+function requestLeaderboard() {
+  if (broker) oeSocket.send({ type: "get_leaderboard" });
+}
+
+function renderLeaderboard(msg) {
+  const rows = msg.rows || [];
+  leaderboardList.innerHTML = rows
+    .map((r) => {
+      const me = broker && r.broker_name === broker.broker_name ? " me" : "";
+      return `<li class="lb-row${me}"><span>${r.broker_name}</span><span class="num">${money(r.net_worth)}</span></li>`;
+    })
+    .join("");
+}
+
+// ---- toast (transient status) ----------------------------------------------
+const toastEl = document.getElementById("toast");
+let toastTimer = null;
+const REASON_TEXT = {
+  not_authenticated: "Sign in before trading.",
+  insufficient_shares: "You don't hold enough shares to sell that.",
+  market_frozen: "The market is frozen (season ended).",
+  authentication_failed: "Sign-in failed — please sign up again.",
+  unknown_symbol: "Unknown club.",
+};
+function prettyReason(reason) { return REASON_TEXT[reason] || reason; }
+function showToast(text) {
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4000);
 }
 
 // ---- order form ------------------------------------------------------------
@@ -352,8 +492,11 @@ mdSocket = new ReconnectingSocket(MARKET_DATA_URL, {
 
 oeSocket = new ReconnectingSocket(ORDER_ENTRY_URL, {
   onMessage: handleOrderEntry,
-  onReady: () => {},
+  onReady: onOrderEntryReady,          // re-authenticate (or await sign-in) on every (re)connect
   onStatus: (s) => { setStatus("oe-status", s); updateSubmitEnabled(s); },
 });
 
+signinBtn.addEventListener("click", signUp);
+document.getElementById("refresh-leaderboard").addEventListener("click", requestLeaderboard);
+renderBrokerBar();
 updateSubmitEnabled("connecting");
