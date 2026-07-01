@@ -48,7 +48,11 @@ if(EXCHANGE_BUILD_SERVER)
     server/marketdata/test_market_data_codec.cpp
     server/marketdata/test_market_data_connection.cpp
     server/marketdata/test_market_data_server.cpp
-    server/marketdata/test_integration_marketdata.cpp)
+    server/marketdata/test_integration_marketdata.cpp
+    server/orderentry/test_gateway_codec.cpp
+    server/orderentry/test_order_entry_connection.cpp
+    server/orderentry/test_order_entry_server.cpp
+    server/orderentry/test_integration_gateway.cpp)
 
   target_link_libraries(server_tests PRIVATE
     server_net
