@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(my_exchange
   VERSION 0.1.0
-  DESCRIPTION "Phase 1 core matching engine (single-threaded, in-memory, single-symbol)"
+  DESCRIPTION "A from-scratch exchange: matching engine core plus a networked order-entry service"
   LANGUAGES CXX)
 
 # --- Language standard -------------------------------------------------------
@@ -23,7 +23,14 @@ endif()
 # --- Options -----------------------------------------------------------------
 option(EXCHANGE_WERROR   "Treat warnings as errors for the engine target" ON)
 option(EXCHANGE_SANITIZE "Enable Address + Undefined-Behaviour sanitizers" OFF)
-option(EXCHANGE_BUILD_TESTS "Build the Catch2 test suite" ON)
+option(EXCHANGE_TSAN     "Enable ThreadSanitizer (mutually exclusive with EXCHANGE_SANITIZE)" OFF)
+option(EXCHANGE_BUILD_TESTS  "Build the Catch2 test suite" ON)
+option(EXCHANGE_BUILD_SERVER "Build the networked server targets (needs Asio + nlohmann/json)" ON)
+
+if(EXCHANGE_SANITIZE AND EXCHANGE_TSAN)
+  message(FATAL_ERROR "EXCHANGE_SANITIZE (ASan/UBSan) and EXCHANGE_TSAN cannot both be ON: "
+                       "ASan/UBSan and ThreadSanitizer instrumentation cannot be linked together.")
+endif()
 
 # Sanitizers are applied globally so every TU + the link line is instrumented.
 # This is deliberately cheap to turn on: the matching engine's most likely bug
@@ -31,6 +38,14 @@ option(EXCHANGE_BUILD_TESTS "Build the Catch2 test suite" ON)
 if(EXCHANGE_SANITIZE)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
   add_link_options(-fsanitize=address,undefined)
+endif()
+
+# The server introduces real shared-memory concurrency (per-symbol actor
+# threads). ASan/UBSan do not catch data races -- only ThreadSanitizer does,
+# and it must run alone (see the FATAL_ERROR guard above).
+if(EXCHANGE_TSAN)
+  add_compile_options(-fsanitize=thread -fno-omit-frame-pointer -g)
+  add_link_options(-fsanitize=thread)
 endif()
 
 # Strict warnings, applied to our own targets only (never to fetched deps).
@@ -48,6 +63,47 @@ target_include_directories(matching_engine PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(matching_engine PUBLIC cxx_std_20)
 target_link_libraries(matching_engine PRIVATE exchange_warnings)
+
+# --- Server (Asio + JSON), split from the dependency-free core --------------
+# `server_core` (actor/queue/routing plumbing) depends on nothing but
+# `matching_engine` + threads, so unit tests that exercise it stay fast and
+# dependency-light. `server_net` (wire protocol + Asio networking) is the only
+# place Asio/nlohmann-json headers are visible.
+if(EXCHANGE_BUILD_SERVER)
+  include(FetchContent)
+
+  find_package(Threads REQUIRED)
+
+  # Standalone Asio (NOT Boost.Asio): header-only, no Boost dependency. Older
+  # tags ship no CMake config, so we hand-roll the INTERFACE target.
+  FetchContent_Declare(
+    asio
+    GIT_REPOSITORY https://github.com/chriskohlhoff/asio.git
+    GIT_TAG        asio-1-30-2
+    GIT_SHALLOW    TRUE
+  )
+  FetchContent_MakeAvailable(asio)
+  add_library(asio_standalone INTERFACE)
+  target_include_directories(asio_standalone SYSTEM INTERFACE ${asio_SOURCE_DIR}/asio/include)
+  target_compile_definitions(asio_standalone INTERFACE ASIO_STANDALONE ASIO_NO_DEPRECATED)
+  target_link_libraries(asio_standalone INTERFACE Threads::Threads)
+  add_library(asio::asio ALIAS asio_standalone)
+
+  FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG        v3.11.3
+    GIT_SHALLOW    TRUE
+  )
+  set(JSON_BuildTests OFF CACHE INTERNAL "")
+  FetchContent_MakeAvailable(nlohmann_json)
+
+  add_subdirectory(src/server)
+
+  add_executable(exchange_server_main src/server_main.cpp)
+  target_link_libraries(exchange_server_main PRIVATE server_net)
+  target_link_libraries(exchange_server_main PRIVATE exchange_warnings)
+endif()
 
 # --- Tests -------------------------------------------------------------------
 if(EXCHANGE_BUILD_TESTS)
