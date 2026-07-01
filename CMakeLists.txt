@@ -26,6 +26,7 @@ option(EXCHANGE_SANITIZE "Enable Address + Undefined-Behaviour sanitizers" OFF)
 option(EXCHANGE_TSAN     "Enable ThreadSanitizer (mutually exclusive with EXCHANGE_SANITIZE)" OFF)
 option(EXCHANGE_BUILD_TESTS  "Build the Catch2 test suite" ON)
 option(EXCHANGE_BUILD_SERVER "Build the networked server targets (needs Asio + nlohmann/json)" ON)
+option(EXCHANGE_BUILD_BENCHMARKS "Build the Google Benchmark performance targets" OFF)
 
 if(EXCHANGE_SANITIZE AND EXCHANGE_TSAN)
   message(FATAL_ERROR "EXCHANGE_SANITIZE (ASan/UBSan) and EXCHANGE_TSAN cannot both be ON: "
@@ -118,4 +119,25 @@ endif()
 if(EXCHANGE_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+# --- Benchmarks --------------------------------------------------------------
+# Off by default and never part of the test build: benchmarking a Debug/ASan
+# binary produces meaningless numbers, so these are meant to be configured in a
+# dedicated optimized preset (see the `bench` preset). Google Benchmark is
+# fetched only when this is on.
+if(EXCHANGE_BUILD_BENCHMARKS)
+  include(FetchContent)
+  FetchContent_Declare(
+    benchmark
+    GIT_REPOSITORY https://github.com/google/benchmark.git
+    GIT_TAG        v1.9.1
+    GIT_SHALLOW    TRUE
+  )
+  set(BENCHMARK_ENABLE_TESTING     OFF CACHE INTERNAL "")
+  set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE INTERNAL "")
+  set(BENCHMARK_ENABLE_INSTALL     OFF CACHE INTERNAL "")
+  set(BENCHMARK_ENABLE_WERROR      OFF CACHE INTERNAL "")
+  FetchContent_MakeAvailable(benchmark)
+  add_subdirectory(benchmarks)
 endif()
