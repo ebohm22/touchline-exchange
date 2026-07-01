@@ -6,11 +6,12 @@
 namespace exchange::server::orderentry {
 
 OrderEntryWsServer::OrderEntryWsServer(OrderEntryWsServerConfig config, OrderRouter& router, OutboundSink& sink,
-                                       std::atomic<SessionId>& session_counter)
+                                       std::atomic<SessionId>& session_counter, BrokerageContext* brokerage)
     : config_(std::move(config)),
       router_(router),
       sink_(sink),
       session_counter_(session_counter),
+      brokerage_(brokerage),
       work_guard_(boost::asio::make_work_guard(io_context_)),
       acceptor_(io_context_, boost::asio::ip::tcp::endpoint(boost::asio::ip::tcp::v4(), config_.port)),
       accept_strand_(boost::asio::make_strand(acceptor_.get_executor())) {}
@@ -38,7 +39,8 @@ void OrderEntryWsServer::do_accept() {
 
             SessionId session_id = session_counter_.fetch_add(1);
             auto handler = std::make_shared<OrderEntryWsConnection>(
-                boost::beast::websocket::stream<WsTcpStream>(std::move(socket)), router_, sink_, session_id);
+                boost::beast::websocket::stream<WsTcpStream>(std::move(socket)), router_, sink_, session_id,
+                brokerage_);
             {
                 std::lock_guard<std::mutex> lock(handlers_mutex_);
                 handlers_.push_back(handler);

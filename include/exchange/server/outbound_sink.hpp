@@ -29,11 +29,24 @@ struct OutboundFill {
     exchange::OrderId counterparty_id;  // the other side's order
     exchange::Price price;
     exchange::Qty qty;
+    // The engine-global monotonic fill sequence for this match (== Fill.sequence,
+    // the same value the public feed exposes on TradeEvent). Account-NEUTRAL: it
+    // is a public property of the trade, not account data, so carrying it here
+    // does not breach the "sink/actor stay account-free" rule. The Phase 6
+    // custody layer needs it to form a per-fill idempotency key -- (fill_seq,
+    // side) -- because order_id repeats across an order's partial fills.
+    std::uint64_t fill_seq = 0;
 
     friend bool operator==(const OutboundFill&, const OutboundFill&) = default;
 };
 struct OutboundReject {
     exchange::RejectReason reason;
+    // The rejected order's id. The sink already routes a reject to its owning
+    // session by order id; carrying it here (account-NEUTRAL) lets the gateway
+    // both re-tag the reject with the submitter's client_tag and release any
+    // shares it reserved for that order. NO_ORDER_ID for rejects not tied to a
+    // routed order (e.g. a malformed frame the gateway rejects before routing).
+    exchange::OrderId order_id = exchange::NO_ORDER_ID;
 
     friend bool operator==(const OutboundReject&, const OutboundReject&) = default;
 };

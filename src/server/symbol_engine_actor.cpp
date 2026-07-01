@@ -76,7 +76,7 @@ void SymbolEngineActor::handle_submit(const SubmitMsg& msg) {
 
     if (result.status == exchange::OrderStatus::Rejected) {
         log_event("rejected", msg.router_id, symbol_);
-        sink_.publish_for_order(msg.router_id, OutboundReject{result.reject_reason});
+        sink_.publish_for_order(msg.router_id, OutboundReject{result.reject_reason, msg.router_id});
         return;
     }
 
@@ -116,11 +116,13 @@ void SymbolEngineActor::apply_fill(const exchange::Fill& fill, exchange::OrderId
     if (resting_router_id != exchange::NO_ORDER_ID) {
         sink_.publish_for_order(
             resting_router_id,
-            OutboundFill{resting_router_id, incoming_router_id, fill.trade_price, fill.trade_qty});
+            OutboundFill{resting_router_id, incoming_router_id, fill.trade_price, fill.trade_qty,
+                         fill.sequence});
     }
     sink_.publish_for_order(
         incoming_router_id,
-        OutboundFill{incoming_router_id, resting_router_id, fill.trade_price, fill.trade_qty});
+        OutboundFill{incoming_router_id, resting_router_id, fill.trade_price, fill.trade_qty,
+                     fill.sequence});
 
     if (fully_depleted) {
         resting_by_engine_id_.erase(fill.resting_order_id);

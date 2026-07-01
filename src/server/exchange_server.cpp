@@ -7,15 +7,24 @@
 
 namespace exchange::server {
 
-ExchangeServer::ExchangeServer(ExchangeServerConfig config)
+namespace {
+// Use the injected symbol set if the application layer provided one; otherwise
+// load it from the configured file (fail-fast, same as symbol_registry's policy).
+SymbolRegistry resolve_registry(const ExchangeServerConfig& config) {
+    if (config.symbols_override.has_value()) return *config.symbols_override;
+    return load_symbol_registry(config.symbol_registry_path);
+}
+}  // namespace
+
+ExchangeServer::ExchangeServer(ExchangeServerConfig config, orderentry::BrokerageContext* brokerage)
     : config_(std::move(config)),
+      brokerage_(brokerage),
       // Loaded eagerly (fail-fast, same rationale as symbol_registry's own
       // hard-failure policy) -- also what makes it safe to construct
       // market_data_server_ here too, so its acceptor is bound and its
       // port() is callable immediately, mirroring order entry's own
       // acceptor_ below (both must be usable before run() is ever called).
-      router_(std::make_unique<OrderRouter>(load_symbol_registry(config_.symbol_registry_path), sink_,
-                                             market_data_)),
+      router_(std::make_unique<OrderRouter>(resolve_registry(config_), sink_, market_data_)),
       market_data_server_(std::make_unique<marketdata::MarketDataServer>(
           marketdata::MarketDataServerConfig{config_.market_data_port, config_.io_thread_count,
                                               config_.market_data_queue_capacity},
@@ -26,7 +35,7 @@ ExchangeServer::ExchangeServer(ExchangeServerConfig config)
       // collide on sink_.
       order_entry_ws_server_(std::make_unique<orderentry::OrderEntryWsServer>(
           orderentry::OrderEntryWsServerConfig{config_.order_entry_ws_port, config_.io_thread_count}, *router_,
-          sink_, next_session_id_)),
+          sink_, next_session_id_, brokerage_)),
       work_guard_(asio::make_work_guard(io_context_)),
       acceptor_(io_context_, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), config_.port)),
       accept_strand_(asio::make_strand(acceptor_.get_executor())) {}

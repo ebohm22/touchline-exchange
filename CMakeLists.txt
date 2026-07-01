@@ -105,10 +105,22 @@ if(EXCHANGE_BUILD_SERVER)
   # separate io_context stacks that never share a type, by design.
   find_package(Boost CONFIG REQUIRED)
 
+  # SQLite3 (system-installed / SDK) backs the Phase 6 custody layer's durable
+  # store. Used only by `custody`; the engine and networking targets never see it.
+  find_package(SQLite3 REQUIRED)
+
+  # custody: the Phase 6 application layer (accounts/ledger/dividends/listing).
+  # Built before src/server because the order-entry gateway links it.
+  add_subdirectory(src/custody)
+
   add_subdirectory(src/server)
 
+  # The Phase 6 application composition layer (house/season/scheduler/wiring),
+  # built on top of the full server stack.
+  add_subdirectory(src/app)
+
   add_executable(exchange_server_main src/server_main.cpp)
-  target_link_libraries(exchange_server_main PRIVATE server_net)
+  target_link_libraries(exchange_server_main PRIVATE server_app)
   target_link_libraries(exchange_server_main PRIVATE exchange_warnings)
   if(EXCHANGE_TSAN)
     target_link_libraries(exchange_server_main PRIVATE tsan_suppressions)

@@ -12,7 +12,10 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/websocket.hpp>
 
+#include "exchange/custody/types.hpp"
 #include "exchange/server/order_router.hpp"
+#include "exchange/server/orderentry/brokerage_context.hpp"
+#include "exchange/server/orderentry/gateway_codec.hpp"
 #include "exchange/server/outbound_sink.hpp"
 #include "exchange/types.hpp"
 
@@ -48,8 +51,13 @@ using WsAcceptor = boost::asio::basic_socket_acceptor<boost::asio::ip::tcp, WsEx
 // ack/fill, so nothing about it leaks into OrderRouter/OutboundSink/the actor.
 class OrderEntryWsConnection : public std::enable_shared_from_this<OrderEntryWsConnection> {
 public:
+    // brokerage is optional (nullptr -> account-free gateway, for transport unit
+    // tests). When present, this connection requires authentication before it
+    // routes orders, attributes its fills into the ledger, rejects short sells,
+    // and pushes portfolio updates.
     OrderEntryWsConnection(boost::beast::websocket::stream<WsTcpStream> ws, OrderRouter& router,
-                           OutboundSink& sink, SessionId session_id);
+                           OutboundSink& sink, SessionId session_id,
+                           BrokerageContext* brokerage = nullptr);
 
     void start();
 
@@ -60,13 +68,37 @@ public:
     void shutdown(std::function<void()> on_closed = nullptr);
 
 private:
+    // Per-order state the gateway privately tracks (all strand-local, no lock):
+    // the symbol+side it was submitted with (to build an AccountFill on delivery)
+    // and how many shares are still reserved for it (a sell that hasn't fully
+    // filled/cancelled). Buys reserve nothing.
+    struct OrderMeta {
+        custody::Symbol symbol;
+        exchange::Side side;
+        custody::Shares reserved_remaining;
+    };
+
     void do_read();
     void handle_message(std::string frame);
+    // Brokerage message handlers (no-op / not-authenticated when brokerage_ is
+    // null or the session is unauthenticated, as appropriate).
+    void handle_new_order(const protocol::NewOrderMessage& m, const std::optional<std::string>& tag);
+    void handle_cancel(const protocol::CancelMessage& m, const std::optional<std::string>& tag);
+    void handle_signup(const SignupRequest& m);
+    void handle_authenticate(const AuthenticateRequest& m);
+    void handle_get_portfolio();
+    void handle_get_leaderboard();
+    void handle_integrity_check(const IntegrityCheckRequest& m);
+
     void deliver(OutboundEvent event);
+    void push_portfolio();  // enqueue a portfolio snapshot for account_id_
     std::optional<std::string> lookup_tag(exchange::OrderId id) const;
     void enqueue(std::string json_line);
     void write_next();
     void close();
+
+    bool brokerage_enabled() const { return brokerage_ != nullptr; }
+    bool authenticated() const { return account_id_ != custody::NO_ACCOUNT; }
 
     boost::beast::websocket::stream<WsTcpStream> ws_;
     boost::asio::strand<WsExecutor> strand_;
@@ -74,11 +106,16 @@ private:
     OrderRouter& router_;
     OutboundSink& sink_;
     SessionId session_id_;
+    BrokerageContext* brokerage_;
+    // The account this session authenticated as (NO_ACCOUNT until it does).
+    // Strand-local: set in handle_message, read in deliver (which posts to the
+    // strand first), so no lock is needed.
+    custody::AccountId account_id_ = custody::NO_ACCOUNT;
     std::deque<std::string> write_queue_;
-    // order id -> the client_tag the submitter attached. Touched only on
-    // strand_ (route happens in handle_message on the strand; deliver posts to
-    // the strand before it reads this), so it needs no lock.
+    // order id -> the client_tag the submitter attached (strand-local).
     std::unordered_map<exchange::OrderId, std::string> tag_by_order_id_;
+    // order id -> the gateway's private metadata for that order (strand-local).
+    std::unordered_map<exchange::OrderId, OrderMeta> order_meta_;
 };
 
 }  // namespace exchange::server::orderentry

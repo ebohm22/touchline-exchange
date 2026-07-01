@@ -1,0 +1,100 @@
+#pragma once
+
+#include <cassert>
+#include <cstdint>
+#include <string>
+
+#include "exchange/types.hpp"
+
+// Phase 6 application-layer value types: broker accounts, share custody, and the
+// account-attributed projection of a fill. Same discipline as the engine's
+// Price/Qty (see exchange/types.hpp): MONEY IS AN INTEGER COUNT OF CENTS, never a
+// float -- accumulated rounding across many trades and dividend payouts is the
+// same class of bug here as it was in the match loop.
+
+namespace exchange::custody {
+
+using AccountId = std::uint64_t;  // registry-assigned; 0 == NO_ACCOUNT
+using Symbol    = std::string;    // matches the server-layer symbol identity
+
+// 1 tick == 1 cent, so an engine Price is directly a Cents amount and
+// price * qty is an exact integer notional. Both signed so an overdraft / a
+// negative share count is a *detectable* value, not a wrapped huge unsigned.
+using Cents  = std::int64_t;
+using Shares = std::int64_t;
+
+inline constexpr AccountId NO_ACCOUNT = 0;
+// The underwriter/house account. Reserved, well-known id: it holds each symbol's
+// initial issued inventory and is the counterparty to every IPO purchase. It is
+// deliberately NOT a broker (excluded from the registry and the leaderboard).
+inline constexpr AccountId HOUSE_ACCOUNT = 1;
+
+// Identity of a broker. Current cash lives in the CustodyLedger, not here;
+// starting_cash is recorded for audit / the welcome message.
+struct Account {
+    AccountId   id;
+    std::string broker_name;
+    Cents       starting_cash;
+
+    friend bool operator==(const Account&, const Account&) = default;
+};
+
+struct Position {
+    AccountId account;
+    Symbol    symbol;
+    Shares    qty;
+
+    friend bool operator==(const Position&, const Position&) = default;
+};
+
+// cash + Σ(shares × last_trade_price). Split out so callers can show the pieces.
+struct NetWorth {
+    Cents cash;
+    Cents holdings_value;
+    Cents total;
+
+    friend bool operator==(const NetWorth&, const NetWorth&) = default;
+};
+
+// The account-layer projection of one OutboundFill. Built by attribute_fill()
+// (see custody/attribution.hpp) at the gateway / house delivery point, which is
+// the only place that knows both the owning account AND the order's symbol/side.
+// fill_seq is the engine-global monotonic fill sequence; (fill_seq, side) is the
+// idempotency key -- NOT order_id, which repeats across an order's partial fills.
+struct AccountFill {
+    AccountId       account;
+    Symbol          symbol;
+    exchange::Side  side;
+    exchange::Price price;
+    exchange::Qty   qty;
+    exchange::OrderId order_id;  // the recipient's own order (for the portfolio echo)
+    std::uint64_t   fill_seq;
+
+    friend bool operator==(const AccountFill&, const AccountFill&) = default;
+};
+
+// An immutable record-date holding, captured at the gameweek lock. Payout reads
+// these rows, never the live position table, so a broker who sells after lock
+// still receives the dividend they were entitled to at lock time.
+struct PositionSnapshot {
+    std::uint32_t gameweek;
+    AccountId     account;
+    Symbol        symbol;
+    Shares        qty;
+
+    friend bool operator==(const PositionSnapshot&, const PositionSnapshot&) = default;
+};
+
+// Overflow-checked integer notional (golden rule: never silently multiply two
+// int64s for a money amount). Inputs are engine-validated (<= MAX_PRICE/MAX_QTY),
+// so this never overflows in practice; the guard asserts rather than wrapping if
+// that ever changes.
+inline Cents notional_cents(exchange::Price price, std::int64_t qty) {
+    Cents result = 0;
+    const bool overflow = __builtin_mul_overflow(static_cast<Cents>(price), static_cast<Cents>(qty), &result);
+    assert(!overflow && "custody notional overflow");
+    (void)overflow;
+    return result;
+}
+
+}  // namespace exchange::custody

@@ -23,9 +23,18 @@ target_link_libraries(unit_tests PRIVATE
 
 # server_core (actor/queue/routing) test files get appended to unit_tests as
 # they're written -- dependency-light (no Asio/JSON), so they belong in this
-# fast executable rather than server_tests below.
+# fast executable rather than server_tests below. The Phase 6 `custody` layer is
+# likewise Boost/Asio-free, so its unit tests live here too.
 if(EXCHANGE_BUILD_SERVER)
-  target_link_libraries(unit_tests PRIVATE server_core)
+  target_link_libraries(unit_tests PRIVATE server_core custody)
+  target_sources(unit_tests PRIVATE
+    server/custody/test_custody_ledger.cpp
+    server/custody/test_account_registry.cpp
+    server/custody/test_sqlite_store.cpp
+    server/custody/test_attribution.cpp
+    server/custody/test_listing_book.cpp
+    server/custody/test_dividend_engine.cpp
+    server/custody/test_config_loader.cpp)
 endif()
 
 # Slightly relaxed warnings for tests: Catch2 macros can trip -Wconversion in a
@@ -52,10 +61,17 @@ if(EXCHANGE_BUILD_SERVER)
     server/orderentry/test_gateway_codec.cpp
     server/orderentry/test_order_entry_connection.cpp
     server/orderentry/test_order_entry_server.cpp
-    server/orderentry/test_integration_gateway.cpp)
+    server/orderentry/test_gateway_brokerage.cpp
+    server/orderentry/test_integration_gateway.cpp
+    server/app/test_house_client.cpp
+    server/app/test_last_trade_cache.cpp
+    server/app/test_scheduler.cpp
+    server/app/test_season_controller.cpp
+    server/app/test_persistence_restart.cpp
+    server/app/test_integration_brokerage.cpp)
 
   target_link_libraries(server_tests PRIVATE
-    server_net
+    server_app
     Catch2::Catch2WithMain)
 
   if(EXCHANGE_TSAN)

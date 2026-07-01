@@ -1,0 +1,7 @@
+{
+  "win_base": 50,
+  "draw_base": 20,
+  "loss_base": 0,
+  "goal_bonus": 5,
+  "clean_sheet_bonus": 10
+}

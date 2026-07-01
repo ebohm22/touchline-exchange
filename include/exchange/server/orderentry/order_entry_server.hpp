@@ -30,8 +30,11 @@ struct OrderEntryWsServerConfig {
 // acks/fills).
 class OrderEntryWsServer {
 public:
+    // brokerage is optional (nullptr -> account-free gateway). When present it is
+    // passed to every accepted connection, turning the gateway into the Phase 6
+    // brokerage front-end. Non-owning: the caller (ExchangeServer) outlives it.
     OrderEntryWsServer(OrderEntryWsServerConfig config, OrderRouter& router, OutboundSink& sink,
-                       std::atomic<SessionId>& session_counter);
+                       std::atomic<SessionId>& session_counter, BrokerageContext* brokerage = nullptr);
     ~OrderEntryWsServer();
 
     OrderEntryWsServer(const OrderEntryWsServer&) = delete;
@@ -54,6 +57,7 @@ private:
     OrderRouter& router_;
     OutboundSink& sink_;
     std::atomic<SessionId>& session_counter_;
+    BrokerageContext* brokerage_;
     boost::asio::io_context io_context_;
     // Same rationale as MarketDataServer/ExchangeServer's work_guard_: keeps
     // run() from returning "out of work" between accepts and stranding a

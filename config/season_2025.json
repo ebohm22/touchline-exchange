@@ -1,0 +1,26 @@
+{
+  "fixtures": [
+    { "fixture_id": 1,  "gameweek": 1, "home": "LIV", "away": "BOU", "kickoff_epoch_s": 1786012800 },
+    { "fixture_id": 2,  "gameweek": 1, "home": "ARS", "away": "WOL", "kickoff_epoch_s": 1786023600 },
+    { "fixture_id": 3,  "gameweek": 1, "home": "MCI", "away": "BRE", "kickoff_epoch_s": 1786023600 },
+    { "fixture_id": 4,  "gameweek": 1, "home": "CHE", "away": "CRY", "kickoff_epoch_s": 1786023600 },
+    { "fixture_id": 5,  "gameweek": 1, "home": "NEW", "away": "FUL", "kickoff_epoch_s": 1786023600 },
+    { "fixture_id": 6,  "gameweek": 1, "home": "AVL", "away": "EVE", "kickoff_epoch_s": 1786023600 },
+    { "fixture_id": 7,  "gameweek": 1, "home": "NFO", "away": "WHU", "kickoff_epoch_s": 1786023600 },
+    { "fixture_id": 8,  "gameweek": 1, "home": "BHA", "away": "MUN", "kickoff_epoch_s": 1786034400 },
+    { "fixture_id": 9,  "gameweek": 1, "home": "TOT", "away": "IPS", "kickoff_epoch_s": 1786099200 },
+    { "fixture_id": 10, "gameweek": 1, "home": "LEI", "away": "SOU", "kickoff_epoch_s": 1786110000 }
+  ],
+  "results": [
+    { "fixture_id": 1,  "home_goals": 3, "away_goals": 1, "final": true },
+    { "fixture_id": 2,  "home_goals": 2, "away_goals": 0, "final": true },
+    { "fixture_id": 3,  "home_goals": 4, "away_goals": 0, "final": true },
+    { "fixture_id": 4,  "home_goals": 1, "away_goals": 1, "final": true },
+    { "fixture_id": 5,  "home_goals": 2, "away_goals": 1, "final": true },
+    { "fixture_id": 6,  "home_goals": 0, "away_goals": 0, "final": true },
+    { "fixture_id": 7,  "home_goals": 1, "away_goals": 2, "final": true },
+    { "fixture_id": 8,  "home_goals": 2, "away_goals": 1, "final": true },
+    { "fixture_id": 9,  "home_goals": 3, "away_goals": 0, "final": true },
+    { "fixture_id": 10, "home_goals": 1, "away_goals": 1, "final": true }
+  ]
+}

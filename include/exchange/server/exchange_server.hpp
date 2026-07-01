@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -14,8 +15,10 @@
 #include "exchange/server/marketdata/market_data_publisher.hpp"
 #include "exchange/server/marketdata/market_data_server.hpp"
 #include "exchange/server/order_router.hpp"
+#include "exchange/server/orderentry/brokerage_context.hpp"
 #include "exchange/server/orderentry/order_entry_server.hpp"
 #include "exchange/server/outbound_sink.hpp"
+#include "exchange/server/symbol_registry.hpp"
 
 namespace exchange::server {
 
@@ -26,6 +29,11 @@ struct ExchangeServerConfig {
     unsigned short order_entry_ws_port = 0;  // browser order-entry WebSocket port; 0 = OS-assigned
     std::size_t io_thread_count = 1;
     std::size_t market_data_queue_capacity = 500;  // per-subscriber bounded queue; tests may shrink this
+    // If set, these symbols are used directly instead of loading the file above
+    // -- lets the Phase 6 application layer list its clubs without a temp file.
+    // Placed last so positional aggregate initializers of the fields above are
+    // unaffected.
+    std::optional<SymbolRegistry> symbols_override;
 };
 
 // The top-level process wiring: loads the symbol registry, builds the
@@ -36,11 +44,25 @@ struct ExchangeServerConfig {
 // CPU-bound and one dedicated thread per symbol.
 class ExchangeServer {
 public:
-    explicit ExchangeServer(ExchangeServerConfig config);
+    // brokerage is optional (nullptr -> account-free gateway). When present it is
+    // handed to the WebSocket order-entry gateway, turning it into the Phase 6
+    // broker front-end. The composition layer (server_app) uses the accessors
+    // below to build the house client and last-trade cache against this server's
+    // own router/sink/publisher, then fills in the context before run().
+    explicit ExchangeServer(ExchangeServerConfig config, orderentry::BrokerageContext* brokerage = nullptr);
     ~ExchangeServer();
 
     ExchangeServer(const ExchangeServer&) = delete;
     ExchangeServer& operator=(const ExchangeServer&) = delete;
+
+    // Wiring accessors for the Phase 6 composition layer (valid after
+    // construction, before run()). Non-owning references into this server.
+    OrderRouter& router() { return *router_; }
+    OutboundSink& outbound_sink() { return sink_; }
+    marketdata::MarketDataPublisher& market_data_publisher() { return market_data_; }
+    // Reserve one globally-unique session id (e.g. for the in-process house
+    // client, which registers on the shared sink like any other session).
+    SessionId reserve_session() { return next_session_id_.fetch_add(1); }
 
     // Blocking: loads the registry, starts accepting connections, and runs
     // until stop() is called (from another thread) or the process is asked
@@ -61,6 +83,7 @@ private:
     void do_accept();
 
     ExchangeServerConfig config_;
+    orderentry::BrokerageContext* brokerage_;
     RecordingOutboundSink sink_;
     marketdata::MarketDataPublisher market_data_;
     // Declared before the WS gateway below: the gateway binds a reference to

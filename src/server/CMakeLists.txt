@@ -60,7 +60,11 @@ add_library(server_orderentry
   orderentry/gateway_codec.cpp
   orderentry/order_entry_connection.cpp
   orderentry/order_entry_server.cpp)
-target_link_libraries(server_orderentry PUBLIC server_core server_protocol Boost::headers nlohmann_json::nlohmann_json)
+# Links `custody` (Phase 6): the gateway is the session->account delivery point,
+# so it attributes fills into the CustodyLedger and reads it for the short-sell
+# precheck / portfolio. This is the one new dependency edge onto an existing net
+# target, and it is one-directional (gateway -> custody, never the reverse).
+target_link_libraries(server_orderentry PUBLIC server_core server_protocol custody Boost::headers nlohmann_json::nlohmann_json)
 target_link_libraries(server_orderentry PRIVATE exchange_warnings)
 
 # ExchangeServer composes all three stacks (TCP order entry + WS market data +

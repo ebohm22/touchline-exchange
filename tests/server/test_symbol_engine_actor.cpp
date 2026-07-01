@@ -105,6 +105,11 @@ TEST_CASE("02 a crossing limit order delivers a fill event to both sides", "[sym
     REQUIRE(buyer_fill.counterparty_id == 200);
     REQUIRE(buyer_fill.price == 10000);
     REQUIRE(buyer_fill.qty == 5);
+
+    // Both sides of one match carry the same engine-global fill sequence (the
+    // account-neutral field Phase 6 uses to build a per-fill idempotency key).
+    REQUIRE(buyer_fill.fill_seq != 0);
+    REQUIRE(buyer_fill.fill_seq == seller_fill.fill_seq);
 }
 
 TEST_CASE("03 a rejected order delivers a reject event, never an ack", "[symbol-engine-actor]") {
