@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>my-exchange · live</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>my-exchange</h1>
+    <div class="symbol-picker">
+      <label for="symbol">Symbol</label>
+      <select id="symbol"></select>
+    </div>
+    <div class="conn-status">
+      <span id="md-status" class="pill" data-state="down">market data</span>
+      <span id="oe-status" class="pill" data-state="down">order entry</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Depth ladder: a pure render of the market-data book state. -->
+    <section class="panel ladder-panel">
+      <h2>Order book <span id="ladder-symbol" class="muted"></span></h2>
+      <table class="ladder">
+        <thead>
+          <tr><th class="num">Bid qty</th><th class="num">Price</th><th class="num">Ask qty</th></tr>
+        </thead>
+        <tbody id="ladder-body"></tbody>
+      </table>
+      <p id="ladder-empty" class="empty">Waiting for snapshot…</p>
+    </section>
+
+    <!-- Order entry form: the only thing that WRITES to the exchange. -->
+    <section class="panel form-panel">
+      <h2>Submit order</h2>
+      <form id="order-form">
+        <div class="row">
+          <label>Side</label>
+          <div class="seg">
+            <input type="radio" name="side" id="side-buy" value="buy" checked />
+            <label for="side-buy" class="seg-buy">Buy</label>
+            <input type="radio" name="side" id="side-sell" value="sell" />
+            <label for="side-sell" class="seg-sell">Sell</label>
+          </div>
+        </div>
+        <div class="row">
+          <label for="order_type">Type</label>
+          <select id="order_type">
+            <option value="limit">Limit</option>
+            <option value="market">Market</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="price">Price</label>
+          <input type="number" id="price" value="10000" step="1" />
+        </div>
+        <div class="row">
+          <label for="qty">Quantity</label>
+          <input type="number" id="qty" value="5" step="1" min="1" />
+        </div>
+        <button type="submit" id="submit-btn">Send</button>
+      </form>
+      <p class="hint">Price is in integer ticks. Market orders ignore price.</p>
+    </section>
+
+    <!-- Trade tape: shared, aggregate stream (no per-order identity). -->
+    <section class="panel tape-panel">
+      <h2>Trade tape</h2>
+      <table class="tape">
+        <thead><tr><th class="num">Price</th><th class="num">Qty</th><th>Seq</th></tr></thead>
+        <tbody id="tape-body"></tbody>
+      </table>
+    </section>
+
+    <!-- My activity: driven entirely by my own private order-entry
+         connection, so every row here is definitionally mine. -->
+    <section class="panel mine-panel">
+      <h2>My activity</h2>
+      <ul id="mine-list" class="mine-list"></ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
