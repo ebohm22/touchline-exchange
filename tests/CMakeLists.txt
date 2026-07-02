@@ -26,7 +26,7 @@ target_link_libraries(unit_tests PRIVATE
 # fast executable rather than server_tests below. The Phase 6 `custody` layer is
 # likewise Boost/Asio-free, so its unit tests live here too.
 if(EXCHANGE_BUILD_SERVER)
-  target_link_libraries(unit_tests PRIVATE server_core custody)
+  target_link_libraries(unit_tests PRIVATE server_core custody sim_core)
   target_sources(unit_tests PRIVATE
     server/custody/test_custody_ledger.cpp
     server/custody/test_account_registry.cpp
@@ -34,7 +34,13 @@ if(EXCHANGE_BUILD_SERVER)
     server/custody/test_attribution.cpp
     server/custody/test_listing_book.cpp
     server/custody/test_dividend_engine.cpp
-    server/custody/test_config_loader.cpp)
+    server/custody/test_config_loader.cpp
+    sim/test_sim_foundations.cpp
+    sim/test_synthetic_world.cpp
+    sim/test_belief_model.cpp
+    sim/test_valuation_model.cpp
+    sim/test_archetypes.cpp
+    sim/test_shadow_book.cpp)
 endif()
 
 # Slightly relaxed warnings for tests: Catch2 macros can trip -Wconversion in a

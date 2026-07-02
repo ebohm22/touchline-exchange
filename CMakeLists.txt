@@ -119,6 +119,10 @@ if(EXCHANGE_BUILD_SERVER)
   # built on top of the full server stack.
   add_subdirectory(src/app)
 
+  # The Phase 7 season simulator (synthetic world + broker bots + harness),
+  # a well-behaved client of everything above.
+  add_subdirectory(src/sim)
+
   add_executable(exchange_server_main src/server_main.cpp)
   target_link_libraries(exchange_server_main PRIVATE server_app)
   target_link_libraries(exchange_server_main PRIVATE exchange_warnings)
