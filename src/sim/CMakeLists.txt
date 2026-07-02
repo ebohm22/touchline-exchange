@@ -15,3 +15,14 @@ target_include_directories(sim_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(sim_core PUBLIC custody)
 target_link_libraries(sim_core PRIVATE exchange_warnings)
 target_compile_features(sim_core PUBLIC cxx_std_20)
+
+# sim_runner -- the harness that drives the REAL stack: a synchronous
+# Boost.Beast gateway client per bot and the SeasonSimulator orchestrator
+# (simulated clock + synthetic world + lock-step turn protocol) around a full
+# server_app Application. The only sim target that sees Boost or the server.
+add_library(sim_runner
+  gateway_client.cpp
+  season_simulator.cpp)
+target_link_libraries(sim_runner PUBLIC sim_core server_app Boost::headers nlohmann_json::nlohmann_json)
+target_link_libraries(sim_runner PRIVATE exchange_warnings)
+target_compile_features(sim_runner PUBLIC cxx_std_20)

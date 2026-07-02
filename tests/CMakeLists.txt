@@ -74,10 +74,12 @@ if(EXCHANGE_BUILD_SERVER)
     server/app/test_scheduler.cpp
     server/app/test_season_controller.cpp
     server/app/test_persistence_restart.cpp
-    server/app/test_integration_brokerage.cpp)
+    server/app/test_integration_brokerage.cpp
+    server/sim/test_season_simulator.cpp)
 
   target_link_libraries(server_tests PRIVATE
     server_app
+    sim_runner
     Catch2::Catch2WithMain)
 
   if(EXCHANGE_TSAN)
