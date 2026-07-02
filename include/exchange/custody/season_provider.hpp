@@ -19,6 +19,8 @@ struct Fixture {
     Symbol home;
     Symbol away;
     std::int64_t kickoff_epoch_s;
+
+    friend bool operator==(const Fixture&, const Fixture&) = default;
 };
 
 struct MatchResult {
@@ -26,6 +28,8 @@ struct MatchResult {
     int home_goals;
     int away_goals;
     bool final;  // false == not yet played (goals meaningless)
+
+    friend bool operator==(const MatchResult&, const MatchResult&) = default;
 };
 
 class SeasonProvider {
