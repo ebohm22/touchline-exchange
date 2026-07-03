@@ -289,15 +289,26 @@ function upsertScatterChart(canvas, key, points) {
   const chart = new Chart(canvas, {
     type: "scatter",
     data: { datasets: [{ data, pointLabels: labels, backgroundColor: "#2ea043",
-                         pointRadius: 4, pointHoverRadius: 4 }] },
+                         pointRadius: 4, pointHoverRadius: 6 }] },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
-      events: [],
+      // Unlike the sparkline/detail charts, this one's whole point is to let
+      // you identify which club a dot is -- so hover events (not click/drag)
+      // stay enabled here, the one exception to the spectator-charts-don't-
+      // need-interaction rule.
+      events: ["mousemove", "mouseout"],
       plugins: {
         legend: { display: false },
-        tooltip: { enabled: false },
+        tooltip: {
+          enabled: true,
+          callbacks: {
+            title: (items) => items[0].dataset.pointLabels[items[0].dataIndex],
+            label: (item) =>
+              `performance ${item.parsed.x.toFixed(0)} · return ${item.parsed.y >= 0 ? "+" : ""}${item.parsed.y.toFixed(1)}%`,
+          },
+        },
       },
       scales: {
         x: { title: { display: true, text: "performance", color: "#8b949e", font: { size: 10 } },
@@ -458,9 +469,13 @@ function renderMarket(view) {
     const relegated = view.relegated.has(symbol);
     card.querySelector(".spark-px").textContent = fmtMoney(last);
     const deltaEl = card.querySelector(".spark-delta");
-    deltaEl.textContent = relegated ? "relegated" : `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}%`;
-    deltaEl.style.color = relegated ? "var(--muted)"
-                         : delta >= 0 ? "var(--up)" : "var(--down)";
+    // Always show the season's actual price move -- that IS the club's
+    // performance signal, relegated or not. A relegated club just stops
+    // trading at its cash-out price, so its delta is its final verdict; a
+    // small muted tag notes relegation without hiding the number.
+    const pct = `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}%`;
+    deltaEl.innerHTML = relegated ? `${pct} <span class="muted">(relegated)</span>` : pct;
+    deltaEl.style.color = delta >= 0 ? "var(--up)" : "var(--down)";
     const data = downsample(series, 60);
     upsertLineChart(card.querySelector("canvas"), "spark:" + symbol,
                     data.map((_, i) => i), data,

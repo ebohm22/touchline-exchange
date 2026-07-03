@@ -68,7 +68,13 @@
   padding: 3px 6px; font-size: 13px;
 }
 
-/* leaderboard */
+/* leaderboard -- fixed-height, scrollable body so a large bot count doesn't
+   grow the panel without bound; the header stays pinned while scrolling. */
+.lbtable-scroll { max-height: 340px; overflow-y: auto; }
+.lbtable { width: 100%; }
+.lbtable thead th {
+  position: sticky; top: 0; background: var(--panel); z-index: 1;
+}
 .lbtable td { border-bottom: 1px solid #21262d; }
 .lbtable tbody tr { cursor: pointer; }
 .lbtable tbody tr:hover { background: rgba(56, 139, 253, 0.08); }

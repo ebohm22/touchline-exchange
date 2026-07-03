@@ -41,11 +41,13 @@
     <!-- Overview: leaderboard + at-a-glance market (plan 2.4) -->
     <section class="panel overview-panel">
       <h2>Leaderboard <span class="muted">net worth, live-priced</span></h2>
-      <table class="lbtable">
-        <thead><tr><th>#</th><th>Bot</th><th class="num">Cash</th><th class="num">Holdings</th>
-          <th class="num">Net worth</th><th class="num">Δ season</th></tr></thead>
-        <tbody id="leaderboard-body"></tbody>
-      </table>
+      <div class="lbtable-scroll">
+        <table class="lbtable">
+          <thead><tr><th>#</th><th>Bot</th><th class="num">Cash</th><th class="num">Holdings</th>
+            <th class="num">Net worth</th><th class="num">Δ season</th></tr></thead>
+          <tbody id="leaderboard-body"></tbody>
+        </table>
+      </div>
       <p id="leaderboard-empty" class="empty">Connect to a live season or load a recording.</p>
     </section>
 
