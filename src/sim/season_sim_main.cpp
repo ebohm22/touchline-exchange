@@ -297,6 +297,18 @@ int main(int argc, char** argv) {
                 std::cout << "  dividend pool range over season: [" << lo << ", " << hi << "], final "
                           << pool.back().balance << "\n";
             }
+            if (report.market_maker) {
+                const auto& mm = *report.market_maker;
+                std::cout << "  MM fee-adjusted spread capture: " << mm.realized_spread << " (fees "
+                          << mm.fees_paid << " already netted); directional exposure: "
+                          << mm.directional_exposure << "\n";
+            }
+            if (!report.treasury.empty()) {
+                exchange::custody::Shares total = 0;
+                for (const auto& [symbol, shares] : report.treasury) total += shares;
+                std::cout << "  treasury: " << report.treasury.size() << " clubs, " << total
+                          << " shares retired\n";
+            }
         }
 
         if (!csv_path.empty()) {

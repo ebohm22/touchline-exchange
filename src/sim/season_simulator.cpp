@@ -32,6 +32,30 @@ std::string side_name(exchange::Side side) { return side == exchange::Side::Buy 
 // as the policy stream tag).
 constexpr std::uint64_t kCashStream = 0xCA'54'D1'57'CA'54'D1'57ull;
 
+// Pearson correlation of two equal-length series (0 if fewer than 2 points or a
+// flat axis) -- the MM directional-exposure metric.
+double pearson(const std::vector<double>& xs, const std::vector<double>& ys) {
+    const std::size_t n = xs.size();
+    if (n < 2 || ys.size() != n) return 0.0;
+    double mx = 0.0, my = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        mx += xs[i];
+        my += ys[i];
+    }
+    mx /= static_cast<double>(n);
+    my /= static_cast<double>(n);
+    double cov = 0.0, vx = 0.0, vy = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double dx = xs[i] - mx;
+        const double dy = ys[i] - my;
+        cov += dx * dy;
+        vx += dx * dx;
+        vy += dy * dy;
+    }
+    if (vx <= 0.0 || vy <= 0.0) return 0.0;
+    return cov / std::sqrt(vx * vy);
+}
+
 // Float sizing (applied to the whole config up front, so the harness's shadow
 // books and the real Application agree on share_divisor): recompute it so total
 // opening market cap is on the order of what the bot fleet can actually deploy.
@@ -1296,6 +1320,28 @@ SeasonReport SeasonSimulator::run() {
                 cash_conserved_ = false;
             }
 
+            // Sample the MM's inventory value and a market index for the
+            // directional-exposure metric (their period changes are correlated
+            // at the end). Inventory value only -- excluding cash/dividends --
+            // so the signal is purely "how directional is its book".
+            if (mm_) {
+                custody::Cents mm_holdings = 0;
+                for (const auto& [symbol, qty] : mm_->positions) {
+                    mm_holdings += custody::notional_cents(last_trade_.at(symbol), qty);
+                }
+                mm_holdings_samples_.push_back(mm_holdings);
+                double index = 0.0;
+                std::size_t n = 0;
+                for (const auto& club : config_.clubs) {
+                    const exchange::Price open = custody::opening_price(club, config_.listing);
+                    if (open > 0) {
+                        index += static_cast<double>(last_trade_.at(club.symbol)) / static_cast<double>(open);
+                        ++n;
+                    }
+                }
+                market_index_samples_.push_back(n > 0 ? index / static_cast<double>(n) : 0.0);
+            }
+
             stats.closing_price = last_trade_;
             for (const auto& [symbol, book] : books_) stats.resting_orders[symbol] = book.resting_order_count();
             std::ostringstream progress;
@@ -1364,6 +1410,17 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
         }
         mm_report.final_cash = app_.ledger().cash(mm_->account_id);
         mm_report.final_net_worth = mm_report.final_cash + holdings;
+
+        // Directional exposure: Pearson correlation of the MM's period P&L
+        // (net-worth change) against the market's period return. Near zero for a
+        // neutral provider; strongly positive if it was accidentally long-only.
+        std::vector<double> holdings_delta, index_delta;
+        for (std::size_t i = 1; i < mm_holdings_samples_.size(); ++i) {
+            holdings_delta.push_back(
+                static_cast<double>(mm_holdings_samples_[i] - mm_holdings_samples_[i - 1]));
+            index_delta.push_back(market_index_samples_[i] - market_index_samples_[i - 1]);
+        }
+        mm_report.directional_exposure = pearson(holdings_delta, index_delta);
         report.market_maker = std::move(mm_report);
     }
 

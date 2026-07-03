@@ -65,12 +65,28 @@ struct MarketBalanceMetrics {
     double within_group_return_variance = 0.0;
     double between_group_return_variance = 0.0;
 
+    // Float utilization: fraction of each club's issued shares held by
+    // non-house accounts (float = issued - house holdings; treasury stays in
+    // the house account and is excluded). A high, stable value means the IPO
+    // distributed; a chronic large residual means a persistent supply overhang.
+    std::map<custody::Symbol, double> float_utilization;
+    double avg_float_utilization = 0.0;
+
+    // Price stickiness: fraction of each club's trade prices that stayed within
+    // +/- stickiness_band of its opening price. Want this to DROP after the
+    // fix, evidence price can sustain genuine moves rather than reverting.
+    double stickiness_band = 0.10;
+    std::map<custody::Symbol, double> price_stickiness;
+    double avg_price_stickiness = 0.0;
+
     // A deterministic, human-readable one-block report for the CLI / logs.
     std::string summary() const;
 };
 
+// stickiness_band is the +/- fraction of opening price a print must stay within
+// to count as "stuck" (default 10%).
 MarketBalanceMetrics compute_market_balance(const SeasonRecording& recording,
                                             const custody::DividendFormula& formula,
-                                            std::uint64_t up_to_sequence);
+                                            std::uint64_t up_to_sequence, double stickiness_band = 0.10);
 
 }  // namespace exchange::observer

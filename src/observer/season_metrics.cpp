@@ -102,8 +102,9 @@ std::vector<ClubReturn> club_returns(const SeasonRecording& recording,
 
 MarketBalanceMetrics compute_market_balance(const SeasonRecording& recording,
                                             const custody::DividendFormula& formula,
-                                            std::uint64_t up_to_sequence) {
+                                            std::uint64_t up_to_sequence, double stickiness_band) {
     MarketBalanceMetrics m;
+    m.stickiness_band = stickiness_band;
 
     // Breadth + the performance/price correlation, from the per-club rows.
     const std::vector<ClubReturn> clubs = club_returns(recording, formula, up_to_sequence);
@@ -186,6 +187,49 @@ MarketBalanceMetrics compute_market_balance(const SeasonRecording& recording,
             static_cast<double>(m.fundamentalist_active) / static_cast<double>(m.fundamentalist_bots);
     }
 
+    // Float utilization + price stickiness, per club.
+    std::map<custody::Symbol, custody::Shares> issued;
+    recording.visit_up_to(up_to_sequence, [&](const SeasonEvent& event) {
+        if (event.type == SeasonEventType::Listing) {
+            issued[event.symbol.value_or("")] = event.issued_shares.value_or(0);
+        }
+    });
+    const auto house_it = holdings.find(custody::HOUSE_ACCOUNT);
+    double util_sum = 0.0, stick_sum = 0.0;
+    std::size_t util_n = 0, stick_n = 0;
+    for (const ClubReturn& c : clubs) {
+        const auto issued_it = issued.find(c.symbol);
+        if (issued_it != issued.end() && issued_it->second > 0) {
+            // Float = issued minus what the house still holds (its unsold
+            // inventory plus any retired-to-treasury remainder), over issued.
+            custody::Shares house = 0;
+            if (house_it != holdings.end()) {
+                const auto s = house_it->second.find(c.symbol);
+                if (s != house_it->second.end()) house = s->second;
+            }
+            const double util =
+                static_cast<double>(issued_it->second - house) / static_cast<double>(issued_it->second);
+            m.float_utilization[c.symbol] = util;
+            util_sum += util;
+            ++util_n;
+        }
+        const std::vector<PricePoint> hist = compute_price_history(recording, c.symbol, up_to_sequence);
+        if (!hist.empty() && c.open_price > 0) {
+            const double lo = static_cast<double>(c.open_price) * (1.0 - stickiness_band);
+            const double hi = static_cast<double>(c.open_price) * (1.0 + stickiness_band);
+            std::size_t in_band = 0;
+            for (const PricePoint& p : hist) {
+                if (static_cast<double>(p.price) >= lo && static_cast<double>(p.price) <= hi) ++in_band;
+            }
+            const double stick = static_cast<double>(in_band) / static_cast<double>(hist.size());
+            m.price_stickiness[c.symbol] = stick;
+            stick_sum += stick;
+            ++stick_n;
+        }
+    }
+    if (util_n > 0) m.avg_float_utilization = util_sum / static_cast<double>(util_n);
+    if (stick_n > 0) m.avg_price_stickiness = stick_sum / static_cast<double>(stick_n);
+
     return m;
 }
 
@@ -206,6 +250,9 @@ std::string MarketBalanceMetrics::summary() const {
     out << "\n";
     out << "  return variance within/between groups: " << within_group_return_variance << " / "
         << between_group_return_variance << "\n";
+    out << "  avg float utilization: " << avg_float_utilization << "\n";
+    out << "  avg price stickiness (within +/-" << stickiness_band << " of open): " << avg_price_stickiness
+        << "\n";
     return out.str();
 }
 

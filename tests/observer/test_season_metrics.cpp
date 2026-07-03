@@ -73,6 +73,24 @@ TEST_CASE("club_returns pairs cumulative performance with price return", "[obser
     REQUIRE(rows[0].performance == Catch::Approx(70.0));
 }
 
+TEST_CASE("float utilization and price stickiness", "[observer][metrics]") {
+    SeasonRecording rec;
+    rec.append(account_created_event(1, kHouse, "House", 0, true));
+    rec.append(account_created_event(1, 2, "b_1", 1'000'000, false));
+    rec.append(listing_event(1, "AAA", "Alpha", 100, 100));  // 100 issued to the house at open 100
+
+    // Broker buys 42 from the house across three prints -> house holds 58 ->
+    // float utilization 0.42. Prices 105/108 stay within +/-10% of 100; 130
+    // breaks out -> 3 of the 4 points (open + 3 trades) are stuck.
+    rec.append(trade_event(2, 1, "AAA", 105, 40, 2, kHouse, exchange::Side::Buy));
+    rec.append(trade_event(3, 1, "AAA", 108, 1, 2, kHouse, exchange::Side::Buy));
+    rec.append(trade_event(4, 1, "AAA", 130, 1, 2, kHouse, exchange::Side::Buy));
+
+    const auto m = compute_market_balance(rec, custody::DividendFormula{}, rec.latest_sequence(), 0.10);
+    REQUIRE(m.float_utilization.at("AAA") == Catch::Approx(0.42));
+    REQUIRE(m.price_stickiness.at("AAA") == Catch::Approx(0.75));
+}
+
 TEST_CASE("pool projections track fees, diversion and dividend movement", "[observer][pool]") {
     SeasonRecording rec;
     rec.append(account_created_event(1, kHouse, "House", 0, true));

@@ -396,6 +396,7 @@ void PnlLedger::on_dividend(custody::Cents amount) { dividends_ += amount; }
 void PnlLedger::on_fee(custody::Cents amount) {
     cash_flow_ -= amount;
     realized_ -= amount;
+    fees_ += amount;
 }
 
 namespace {
@@ -512,7 +513,8 @@ std::string MarketMakerReport::canonical() const {
     std::ostringstream out;
     out << "market_maker:\n";
     out << "  pnl: realized_spread=" << realized_spread << " inventory_mtm=" << inventory_mtm
-        << " dividends=" << dividends << " session_pnl=" << session_pnl << "\n";
+        << " dividends=" << dividends << " fees_paid=" << fees_paid << " session_pnl=" << session_pnl
+        << "\n";
     out << "  adverse_selection=" << adverse_selection << " kill_switch=" << (kill_switch_fired ? "FIRED" : "no")
         << " unwinds=" << unwinds << "\n";
     out << "  quotes: placed=" << quotes_placed << " cancelled=" << quotes_cancelled
@@ -792,6 +794,7 @@ MarketMakerReport MarketMakerEngine::report(
     r.inventory_mtm = pnl_.mark_to_market(final_marks);
     r.dividends = pnl_.dividends();
     r.adverse_selection = pnl_.adverse_selection(final_marks);
+    r.fees_paid = pnl_.fees();
     r.session_pnl = r.realized_spread + r.inventory_mtm + r.dividends;
     r.kill_switch_fired = kill_switch_fired_;
     r.unwinds = unwinds_;

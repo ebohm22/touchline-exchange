@@ -419,6 +419,14 @@ private:
     // The market maker's record-date holdings, snapshotted at the gameweek lock
     // for the independent dividend oracle (mirrors the per-bot record_positions).
     std::map<custody::Symbol, custody::Shares> mm_record_positions_;
+    // Per-gameweek-boundary samples for the MM directional-exposure metric: the
+    // mark-to-market value of its inventory (Σ position × price -- the pure
+    // directional signal, excluding cash/spread/dividends), and a market index
+    // (mean club price relative to opening). Their period-over-period changes
+    // are correlated in finalize(): a neutral MM holds ~0 inventory, so its
+    // holdings value barely moves and the correlation stays near zero.
+    std::vector<custody::Cents> mm_holdings_samples_;
+    std::vector<double> market_index_samples_;
 };
 
 }  // namespace exchange::sim

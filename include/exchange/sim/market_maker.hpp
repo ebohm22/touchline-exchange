@@ -328,6 +328,7 @@ public:
 
     custody::Cents realized() const { return realized_; }
     custody::Cents dividends() const { return dividends_; }
+    custody::Cents fees() const { return fees_; }  // total transaction fees paid (a positive drag)
     custody::Cents cash_flow() const { return cash_flow_; }  // sells - buys, cents
     custody::Cents mark_to_market(const std::map<custody::Symbol, exchange::Price>& marks) const;
     // adverse so far + what the outstanding marks would score at `marks` --
@@ -351,6 +352,7 @@ private:
     custody::Cents dividends_ = 0;
     custody::Cents adverse_ = 0;
     custody::Cents cash_flow_ = 0;
+    custody::Cents fees_ = 0;
 };
 
 // --- risk manager ---------------------------------------------------
@@ -394,10 +396,19 @@ private:
 // --- the engine -----------------
 
 struct MarketMakerReport {
-    custody::Cents realized_spread = 0;
+    custody::Cents realized_spread = 0;  // spread capture NET of fees (fees already deducted)
     custody::Cents inventory_mtm = 0;
     custody::Cents dividends = 0;
     custody::Cents adverse_selection = 0;
+    // Total transaction fees paid over the season (the explicit fee-drag line):
+    // realized_spread already has this subtracted, so gross spread capture is
+    // realized_spread + fees_paid. A positive realized_spread means the MM's
+    // edge cleared the fee.
+    custody::Cents fees_paid = 0;
+    // Correlation between the MM's per-gameweek P&L and the market's per-gameweek
+    // return: ~0 for a neutral liquidity provider, strongly positive for an
+    // accidental long-only fund. Filled by the harness.
+    double directional_exposure = 0.0;
     custody::Cents session_pnl = 0;  // realized + mtm + dividends
     bool kill_switch_fired = false;
     std::uint64_t unwinds = 0;
