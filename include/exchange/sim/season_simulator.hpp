@@ -97,6 +97,16 @@ struct SeasonConfig {
     // listing.share_divisor untouched.
     double float_capital_multiple = 0.0;
     double equity_allocation_fraction = 0.65;
+
+    // Underwriter stabilization window. For the first `stabilization_window_
+    // gameweeks`, the house re-posts its IPO ask each gameweek at a price
+    // declining by stabilization_price_decline per gameweek (encouraging its
+    // inventory to clear); at window close it retires the ask to inert treasury
+    // -- withdrawn from the book and excluded from float for the rest of the
+    // season, so there is no permanent supply wall. 0 == disabled: the house
+    // rests its full inventory statically all season, as before.
+    std::uint32_t stabilization_window_gameweeks = 0;
+    double stabilization_price_decline = 0.0;
     std::uint32_t max_gameweeks = 0;            // 0 == the world's full season
     int pre_match_trading_days = 4;             // daily reassessment rounds before each lock
     int tape_lookback_rounds = 5;               // window for MarketObservation::recent_return
@@ -185,6 +195,10 @@ struct SeasonReport {
     // open economy legitimately mints new money each gameweek).
     bool closed_economy = false;
     bool cash_conserved = true;
+
+    // Shares each symbol's underwriter retired to inert treasury at its
+    // stabilization-window close (empty when stabilization is disabled).
+    std::map<custody::Symbol, custody::Shares> treasury;
 
     // Present iff a market maker ran. Its P&L decomposition
     // (spread capture / inventory mark / adverse selection) is part of the
@@ -332,6 +346,15 @@ private:
     std::vector<MarketObservation> build_observations(const Bot& bot, std::uint32_t gameweek) const;
     AccountView build_account_view(const Bot& bot) const;
 
+    // --- the underwriter's stabilization window ---
+    // Called at the top of each gameweek: within the window, reprice the
+    // house's ask down its declining schedule (real engine + shadow book); at
+    // window close, retire it to inert treasury and record the conversion. A
+    // no-op when stabilization is disabled. Runs at a lock-step-quiet boundary
+    // (no bot orders in flight), so the reprice/cancel enqueues strictly before
+    // the round's first bot order reaches the actor.
+    void underwriter_step(std::uint32_t gameweek);
+
     // --- season phases ---
     std::int64_t kickoff_of(std::uint32_t gameweek) const;
     void deliver_results(std::uint32_t gameweek);
@@ -371,6 +394,13 @@ private:
     // object (avoids -Wreorder, treated as an error by this build).
     ShadowBookAskOracle liquidation_asks_{books_};
     std::map<custody::Symbol, exchange::Price> last_trade_;
+    // The house's current resting ask price per symbol while the stabilization
+    // window is open; the entry is erased when the ask is retired to treasury,
+    // so its absence marks a symbol whose underwriter has exited.
+    std::map<custody::Symbol, exchange::Price> house_ask_price_;
+    // Shares retired to inert treasury at each symbol's window close (unsold
+    // underwriter inventory, withdrawn from the book and excluded from float).
+    std::map<custody::Symbol, custody::Shares> treasury_;
     std::map<custody::Symbol, std::deque<exchange::Price>> tape_history_;
     std::unordered_map<exchange::OrderId, OrderRecord> order_records_;
     // Next fixture per club (kickoff, opponent, home?), maintained per round

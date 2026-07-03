@@ -38,6 +38,35 @@ void HouseClient::list(const custody::Symbol& symbol, custody::Shares total_shar
     if (result != RouteResult::Routed) return;  // unknown symbol -- nothing rested
     std::lock_guard<std::mutex> lock(mutex_);
     symbol_by_order_[order_id] = symbol;
+    order_by_symbol_[symbol] = order_id;
+}
+
+void HouseClient::cancel_current(const custody::Symbol& symbol) {
+    auto it = order_by_symbol_.find(symbol);
+    if (it == order_by_symbol_.end()) return;
+    const exchange::OrderId order_id = it->second;
+    router_.route_cancel(symbol, order_id);
+    symbol_by_order_.erase(order_id);
+    order_by_symbol_.erase(it);
+}
+
+void HouseClient::reprice(const custody::Symbol& symbol, exchange::Price new_price) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    cancel_current(symbol);
+    const custody::Shares remaining = ledger_.position(custody::HOUSE_ACCOUNT, symbol);
+    if (remaining <= 0) return;  // sold out -- nothing to re-rest
+    exchange::OrderRequest req{exchange::Side::Sell, exchange::OrderType::Limit, new_price,
+                               static_cast<exchange::Qty>(remaining)};
+    auto [result, order_id] = router_.route_new_order(symbol, req, session_);
+    if (result != RouteResult::Routed) return;
+    symbol_by_order_[order_id] = symbol;
+    order_by_symbol_[symbol] = order_id;
+}
+
+custody::Shares HouseClient::retire(const custody::Symbol& symbol) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    cancel_current(symbol);
+    return ledger_.position(custody::HOUSE_ACCOUNT, symbol);  // inert treasury remainder
 }
 
 void HouseClient::deliver(OutboundEvent event) {

@@ -126,6 +126,7 @@ SeasonSimulator::SeasonSimulator(SeasonConfig config)
         const exchange::Price open = custody::opening_price(club, config_.listing);
         books_[club.symbol].rest(/*id=*/0, kHouseOwner, exchange::Side::Sell, open, shares);
         last_trade_[club.symbol] = open;
+        house_ask_price_[club.symbol] = open;
         tape_history_[club.symbol] = {};
     }
 }
@@ -1020,6 +1021,56 @@ std::int64_t SeasonSimulator::kickoff_of(std::uint32_t gameweek) const {
            static_cast<std::int64_t>(gameweek - 1) * config_.world.gameweek_spacing_s;
 }
 
+void SeasonSimulator::underwriter_step(std::uint32_t gameweek) {
+    if (config_.stabilization_window_gameweeks == 0) return;  // disabled: static IPO ask
+    const std::uint32_t window = config_.stabilization_window_gameweeks;
+
+    for (const auto& club : config_.clubs) {
+        const custody::Symbol& symbol = club.symbol;
+        auto it = house_ask_price_.find(symbol);
+        if (it == house_ask_price_.end()) continue;  // already retired to treasury
+
+        ShadowBook& book = books_.at(symbol);
+        if (gameweek <= window) {
+            // Declining offer schedule, clamped to rest strictly ABOVE the best
+            // bid so the underwriter is always a maker (never crosses resting
+            // bids into unpredicted taker fills the harness doesn't drive).
+            const exchange::Price opening = custody::opening_price(club, config_.listing);
+            const double factor =
+                std::max(0.0, 1.0 - config_.stabilization_price_decline * static_cast<double>(gameweek - 1));
+            const auto target =
+                std::max<exchange::Price>(1, static_cast<exchange::Price>(std::llround(
+                                                 static_cast<double>(opening) * factor)));
+            const exchange::Price bid = book.best_bid();
+            const exchange::Price new_price = std::max<exchange::Price>(target, bid + 1);
+            if (new_price == it->second) continue;  // unchanged (gw1, or clamp held it)
+
+            // Re-post the house's whole remaining inventory (the ledger position
+            // is the source of truth for the quantity, so the shadow book and
+            // the real engine agree exactly) at the new maker price.
+            const custody::Shares house_pos = app_.ledger().position(custody::HOUSE_ACCOUNT, symbol);
+            book.withdraw_owner(kHouseOwner);
+            app_.reprice_house(symbol, new_price);
+            if (house_pos > 0)
+                book.rest(/*id=*/0, kHouseOwner, exchange::Side::Sell, new_price,
+                          static_cast<exchange::Qty>(house_pos));
+            it->second = new_price;
+        } else {
+            // Window closed: retire the ask to inert treasury. The shares stay
+            // in the house account (so the ledger integrity invariant still
+            // holds) but are withdrawn from the book -- no standing wall.
+            book.withdraw_owner(kHouseOwner);
+            const custody::Shares treasury = app_.retire_house(symbol);
+            house_ask_price_.erase(it);
+            if (treasury > 0) {
+                treasury_[symbol] = treasury;
+                log_line("underwriter " + symbol + " retired " + std::to_string(treasury) +
+                         " shares to treasury at gw" + std::to_string(gameweek));
+            }
+        }
+    }
+}
+
 void SeasonSimulator::deliver_results(std::uint32_t gameweek) {
     // Public information broadcast: fixtures in id order, bots in fleet order,
     // so every private belief-noise draw happens in a fixed sequence.
@@ -1187,6 +1238,11 @@ SeasonReport SeasonSimulator::run() {
             current_stats_ = &stats;
             current_gameweek_ = gw;
             const std::int64_t kickoff = kickoff_of(gw);
+
+            // The underwriter steps its stabilization schedule at the quiet top
+            // of the gameweek (before any trading), so its reprice/retire lands
+            // strictly before the round's first bot order.
+            underwriter_step(gw);
 
             // Daily reassessment rounds before the gameweek locks.
             for (int day = config_.pre_match_trading_days; day >= 1; --day) {
@@ -1376,6 +1432,8 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
                   if (a.net_worth != b.net_worth) return a.net_worth > b.net_worth;
                   return a.name < b.name;
               });
+
+    report.treasury = treasury_;
 
     for (const GameweekStats& stats : report.per_gameweek) {
         report.total_trades += stats.trades;

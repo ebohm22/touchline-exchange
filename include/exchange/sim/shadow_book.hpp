@@ -71,6 +71,12 @@ public:
     // treats that as a protocol bug -- it only cancels live orders).
     bool cancel(exchange::OrderId id);
 
+    // Remove EVERY resting order owned by `owner` (whether its wire id has been
+    // learned or is still unknown), returning the total qty withdrawn. Used to
+    // pull the underwriter's whole ask when it reprices or retires its
+    // inventory -- the one owner whose order may still carry an unknown id.
+    exchange::Qty withdraw_owner(int owner);
+
     // Assign the wire id learned from a fill's counterparty field to the one
     // not-yet-identified maker at (side, price). Returns false if none exists.
     bool learn_maker_id(exchange::Side side, exchange::Price price, exchange::OrderId id);

@@ -120,6 +120,32 @@ bool ShadowBook::cancel(exchange::OrderId id) {
     return it->second.side == exchange::Side::Buy ? erase_from(bids_) : erase_from(asks_);
 }
 
+exchange::Qty ShadowBook::withdraw_owner(int owner) {
+    exchange::Qty withdrawn = 0;
+    auto sweep = [&](auto& levels_side) {
+        for (auto level_it = levels_side.begin(); level_it != levels_side.end();) {
+            Level& level = level_it->second;
+            for (auto entry = level.begin(); entry != level.end();) {
+                if (entry->owner != owner) {
+                    ++entry;
+                    continue;
+                }
+                withdrawn += entry->remaining;
+                if (entry->id == 0) {
+                    --unknown_id_count_;
+                } else {
+                    locate_.erase(entry->id);
+                }
+                entry = level.erase(entry);
+            }
+            level_it = level.empty() ? levels_side.erase(level_it) : std::next(level_it);
+        }
+    };
+    sweep(bids_);
+    sweep(asks_);
+    return withdrawn;
+}
+
 bool ShadowBook::learn_maker_id(exchange::Side side, exchange::Price price, exchange::OrderId id) {
     auto learn_in = [&](auto& levels_side) {
         auto level_it = levels_side.find(price);

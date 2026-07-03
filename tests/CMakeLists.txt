@@ -85,6 +85,7 @@ if(EXCHANGE_BUILD_SERVER)
     server/app/test_integration_brokerage.cpp
     server/sim/test_season_simulator.cpp
     server/sim/test_market_balance_season.cpp
+    server/sim/test_underwriter_stabilization.cpp
     server/sim/test_market_maker_season.cpp
     server/sim/test_season_observer.cpp
     server/sim/test_short_squeeze.cpp

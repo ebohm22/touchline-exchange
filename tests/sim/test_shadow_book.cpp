@@ -187,3 +187,29 @@ TEST_CASE("best-of-book qty aggregates the touch level, like the public feed", "
     CHECK(book.cancel(4));
     CHECK(book.best_ask_qty() == 0);
 }
+
+TEST_CASE("withdraw_owner removes every order of one owner, learned id or not",
+          "[sim][shadow]") {
+    ShadowBook book;
+    book.rest(/*id=*/0, kHouseOwner, Side::Sell, 1'000, 100);  // house, unknown wire id
+    book.rest(/*id=*/7, /*owner=*/0, Side::Sell, 1'010, 20);   // a bot's ask, one level up
+    book.rest(/*id=*/8, /*owner=*/0, Side::Buy, 980, 5);       // a bot's bid
+
+    // The house's whole ask is withdrawn (its unknown-id order included),
+    // leaving the bot orders untouched.
+    CHECK(book.withdraw_owner(kHouseOwner) == 100);
+    CHECK(book.best_ask() == 1'010);      // only the bot ask remains
+    CHECK(book.best_ask_qty() == 20);
+    CHECK(book.best_bid() == 980);
+
+    // A second withdraw finds nothing.
+    CHECK(book.withdraw_owner(kHouseOwner) == 0);
+
+    // The same works once the wire id has been learned (moved into the index).
+    book.rest(/*id=*/0, kHouseOwner, Side::Sell, 990, 40);
+    CHECK(book.learn_maker_id(Side::Sell, 990, /*id=*/55));
+    CHECK(book.is_resting(55));
+    CHECK(book.withdraw_owner(kHouseOwner) == 40);
+    CHECK_FALSE(book.is_resting(55));
+    CHECK(book.best_ask() == 1'010);      // bot ask still there
+}

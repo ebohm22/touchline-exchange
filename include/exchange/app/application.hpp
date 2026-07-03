@@ -62,6 +62,14 @@ public:
     // Stop trading + drain the server (idempotent; safe before destruction).
     void stop();
 
+    // Underwriter stabilization-window control, delegated to the house client:
+    // reprice the resting IPO ask down its declining schedule, or retire it to
+    // inert treasury at the window close (returning the treasury quantity).
+    void reprice_house(const custody::Symbol& symbol, exchange::Price new_price) {
+        house_.reprice(symbol, new_price);
+    }
+    custody::Shares retire_house(const custody::Symbol& symbol) { return house_.retire(symbol); }
+
     ExchangeServer& server() { return server_; }
     custody::CustodyLedger& ledger() { return ledger_; }
     const custody::CustodyLedger& ledger() const { return ledger_; }

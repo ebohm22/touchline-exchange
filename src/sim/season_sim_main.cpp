@@ -97,6 +97,11 @@ int main(int argc, char** argv) {
     // --float-multiple sizes total opening market cap to this multiple of the
     // fleet's aggregate deployable capital (share_divisor recomputed).
     double float_multiple = 0.0;
+    // Underwriter stabilization window: --stabilization-window N runs the
+    // house's declining IPO ask for N gameweeks then retires the remainder to
+    // treasury; --stabilization-decline F is the per-gameweek price step-down.
+    unsigned stabilization_window = 0;
+    double stabilization_decline = 0.0;
     bool show_metrics = false;
     config.bot_count = 20;
     // The sim's default economy: a higher divisor than production's 50 keeps
@@ -168,6 +173,10 @@ int main(int argc, char** argv) {
             cash_sigma = std::stod(next("--cash-sigma"));
         } else if (arg == "--float-multiple") {
             float_multiple = std::stod(next("--float-multiple"));
+        } else if (arg == "--stabilization-window") {
+            stabilization_window = static_cast<unsigned>(std::stoul(next("--stabilization-window")));
+        } else if (arg == "--stabilization-decline") {
+            stabilization_decline = std::stod(next("--stabilization-decline"));
         } else if (arg == "--metrics") {
             show_metrics = true;
         } else if (arg == "--verbose") {
@@ -230,6 +239,8 @@ int main(int argc, char** argv) {
         config.broker_cash_market_cap_fraction = cash_fraction;
         config.cash_lognormal_sigma = cash_sigma;
         config.float_capital_multiple = float_multiple;
+        config.stabilization_window_gameweeks = stabilization_window;
+        config.stabilization_price_decline = stabilization_decline;
 
         // The observer stack: one recording, appended by the
         // harness, optionally written through to disk and/or served live.

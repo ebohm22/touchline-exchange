@@ -31,8 +31,22 @@ public:
     // it at `opening_price`. Called once per club at season start.
     void list(const custody::Symbol& symbol, custody::Shares total_shares, exchange::Price opening_price);
 
+    // Stabilization-window control: cancel the current resting ask and re-post
+    // the house's whole remaining inventory at `new_price` (the underwriter's
+    // declining offer schedule). No-op if the house holds nothing.
+    void reprice(const custody::Symbol& symbol, exchange::Price new_price);
+
+    // Window close: cancel the current resting ask and DO NOT re-post. The
+    // remaining inventory stays inert in the house account -- treasury,
+    // withdrawn from the book and excluded from float for the rest of the
+    // season. Returns the treasury quantity so callers can record it.
+    custody::Shares retire(const custody::Symbol& symbol);
+
 private:
     void deliver(OutboundEvent event);
+    // Cancel the house's current resting order for `symbol`, if any (requires
+    // mutex_ held). Leaves symbol_by_order_/order_by_symbol_ consistent.
+    void cancel_current(const custody::Symbol& symbol);
 
     OrderRouter& router_;
     OutboundSink& sink_;
@@ -41,6 +55,7 @@ private:
 
     std::mutex mutex_;
     std::unordered_map<exchange::OrderId, custody::Symbol> symbol_by_order_;
+    std::unordered_map<custody::Symbol, exchange::OrderId> order_by_symbol_;
 };
 
 }  // namespace exchange::server::app
