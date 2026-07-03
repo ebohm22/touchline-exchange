@@ -28,6 +28,13 @@ struct ApplicationConfig {
     std::vector<custody::ClubConfig> clubs;
     custody::ListingParams listing;
     custody::DividendFormula dividend_formula;
+    // Closed economy. Default (all-zero, pool_funded off)
+    // reproduces the prior behavior exactly: no transaction fee, no IPO
+    // diversion, dividends unfunded new money, the pool untouched.
+    custody::EconomyConfig economy;
+    // Optional per-signup starting-cash schedule, consumed in signup order by the registry. Empty (default) ==
+    // every broker gets listing.starting_cash uniformly.
+    std::vector<custody::Cents> broker_cash_schedule;
     // nullopt (default) means no MarginEngine, shorting disabled at the
     // gateway. When set, a MarginEngine
     // is constructed over this Application's own ledger + live price cache and

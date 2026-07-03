@@ -16,5 +16,8 @@ std::vector<ClubConfig> load_clubs(const std::string& path);
 DividendFormula load_dividend_formula(const std::string& path);
 StaticSeasonProvider load_static_season(const std::string& path);
 MarginConfig load_margin_config(const std::string& path);
+// The closed-economy knobs. pool_funded_dividends defaults to true
+// here (loading the file is the opt-in), overridable by the "pool_funded" key.
+EconomyConfig load_economy_config(const std::string& path);
 
 }  // namespace exchange::custody

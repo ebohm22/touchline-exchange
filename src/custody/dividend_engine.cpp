@@ -6,8 +6,12 @@
 namespace exchange::custody {
 
 DividendEngine::DividendEngine(CustodyLedger& ledger, PersistentStore& store, DividendFormula formula,
-                               MarginEngine* margin_engine)
-    : ledger_(ledger), store_(store), formula_(std::move(formula)), margin_engine_(margin_engine) {
+                               MarginEngine* margin_engine, bool pool_funded)
+    : ledger_(ledger),
+      store_(store),
+      formula_(std::move(formula)),
+      pool_funded_(pool_funded),
+      margin_engine_(margin_engine) {
     // Reload prior snapshots + paid gameweeks so lock/payout stay idempotent and
     // record-date holdings survive a restart.
     snapshots_ = store_.load_snapshots();
@@ -16,17 +20,7 @@ DividendEngine::DividendEngine(CustodyLedger& ledger, PersistentStore& store, Di
 }
 
 Cents DividendEngine::dividend_per_share(int goals_for, int goals_against) const {
-    Cents dps = 0;
-    if (goals_for > goals_against) {
-        dps += formula_.win_base;
-    } else if (goals_for == goals_against) {
-        dps += formula_.draw_base;
-    } else {
-        dps += formula_.loss_base;
-    }
-    dps += formula_.goal_bonus * static_cast<Cents>(goals_for);
-    if (goals_against == 0) dps += formula_.clean_sheet_bonus;
-    return dps < 0 ? 0 : dps;  // floor at zero (D53)
+    return custody::dividend_per_share(formula_, goals_for, goals_against);
 }
 
 void DividendEngine::snapshot(std::uint32_t gameweek) {
@@ -64,21 +58,69 @@ void DividendEngine::pay(std::uint32_t gameweek, const std::vector<Fixture>& gam
 
     // Accounts locked short in some symbol this gameweek -- collected so their
     // margin can be re-checked once every debit has landed (2.5: a dividend
-    // debit can itself push an account into breach).
+    // debit can itself push an account into breach). Independent of dps so the
+    // re-check set matches the the prior behavior exactly.
     std::vector<AccountId> shorted_accounts;
-
     for (const auto& row : snapshots_) {
-        if (row.gameweek != gameweek) continue;
-        auto it = dps_by_symbol.find(row.symbol);
-        const Cents dps = it == dps_by_symbol.end() ? 0 : it->second;
-        // notional_cents(dps, row.qty) is already negative for a short (locked
-        // qty < 0) since dps is never negative -- credit_cash applies it
-        // unconditionally, so a short PAYS the dividend rather than receiving
-        // it -- pay-in-lieu is mandatory, not optional, or shorting across
-        // a dividend event would be systematically free money.
-        const Cents credit = notional_cents(static_cast<exchange::Price>(dps), row.qty);
-        if (credit != 0) ledger_.credit_cash(row.account, credit);
-        if (row.qty < 0) shorted_accounts.push_back(row.account);
+        if (row.gameweek == gameweek && row.qty < 0) shorted_accounts.push_back(row.account);
+    }
+
+    if (!pool_funded_) {
+        // Open economy: each row's dividend is unfunded new
+        // money (or a pay-in-lieu debit for a short), credited directly. The
+        // pool is never touched.
+        for (const auto& row : snapshots_) {
+            if (row.gameweek != gameweek) continue;
+            auto it = dps_by_symbol.find(row.symbol);
+            const Cents dps = it == dps_by_symbol.end() ? 0 : it->second;
+            // notional_cents(dps, row.qty) is already negative for a short
+            // (locked qty < 0) since dps is never negative -- so a short PAYS
+            // the dividend rather than receiving it (pay-in-lieu is mandatory,
+            // or shorting across a dividend event would be systematically free
+            // money).
+            const Cents credit = notional_cents(static_cast<exchange::Price>(dps), row.qty);
+            if (credit != 0) ledger_.credit_cash(row.account, credit);
+        }
+    } else {
+        // Closed economy: Two phases under one gameweek:
+        //   1. collect every short's pay-in-lieu INTO the pool (conserving), and
+        //      total the longs' gross entitlement;
+        //   2. pay the longs FROM the pool -- in full if it covers the bill,
+        //      otherwise a pro-rata haircut so the pool never goes negative
+        //      (a real, visible tuning consequence, not an overdraft).
+        // settle_dividend moves cash account<->pool atomically, so Σ(all cash)
+        // + pool is invariant across the whole payout.
+        Cents total_long_owed = 0;
+        for (const auto& row : snapshots_) {
+            if (row.gameweek != gameweek) continue;
+            auto it = dps_by_symbol.find(row.symbol);
+            const Cents dps = it == dps_by_symbol.end() ? 0 : it->second;
+            if (dps <= 0) continue;
+            const Cents notional = notional_cents(static_cast<exchange::Price>(dps), row.qty);
+            if (row.qty < 0) {
+                ledger_.settle_dividend(row.account, notional);  // notional < 0: account down, pool up
+            } else if (row.qty > 0) {
+                total_long_owed += notional;
+            }
+        }
+        // Read the pool ONCE, after short collection: the haircut ratio
+        // (pool/total_long_owed) is then fixed, so each row's paid amount is a
+        // deterministic floor independent of iteration order, and Σ over longs
+        // of floor(owed*pool/total) <= pool -- the pool stays >= 0 even under
+        // concurrent fee inflow (which can only raise the real balance further).
+        const Cents pool = ledger_.dividend_pool_balance();
+        const bool pay_full = total_long_owed <= pool;
+        for (const auto& row : snapshots_) {
+            if (row.gameweek != gameweek || row.qty <= 0) continue;
+            auto it = dps_by_symbol.find(row.symbol);
+            const Cents dps = it == dps_by_symbol.end() ? 0 : it->second;
+            if (dps <= 0) continue;
+            const Cents owed = notional_cents(static_cast<exchange::Price>(dps), row.qty);
+            const Cents paid =
+                pay_full ? owed
+                         : static_cast<Cents>(static_cast<__int128>(owed) * pool / total_long_owed);
+            if (paid != 0) ledger_.settle_dividend(row.account, paid);  // pool down, account up
+        }
     }
 
     paid_gw_.insert(gameweek);

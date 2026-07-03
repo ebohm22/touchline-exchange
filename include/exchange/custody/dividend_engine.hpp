@@ -29,13 +29,18 @@ namespace exchange::custody {
 // The formula is pure config (DividendFormula); the mechanics never change.
 class DividendEngine {
 public:
-    // margin_engine is nullable (defaults to no margin system wired) so
-    // existing callers/tests that never touch shorting keep compiling
-    // unchanged. When set, pay() re-checks every short holder's margin state
-    // immediately after crediting/debiting -- a dividend debit can itself
-    // push an account into breach.
+    // pool_funded selects the payout model: false (default)
+    // keeps the the prior behavior -- dividends are unfunded new money,
+    // floored per row, the pool untouched; true switches to the closed economy
+    // -- longs are paid FROM the DividendPool (pro-rata haircut when it can't
+    // cover the gameweek's bill, so it never goes negative) and short
+    // pay-in-lieu is collected INTO it. margin_engine
+    // is nullable (defaults to no margin system wired) so existing callers/tests
+    // that never touch shorting keep compiling unchanged. When set, pay()
+    // re-checks every short holder's margin state immediately after
+    // crediting/debiting -- a dividend debit can itself push an account into breach.
     DividendEngine(CustodyLedger& ledger, PersistentStore& store, DividendFormula formula,
-                   MarginEngine* margin_engine = nullptr);
+                   MarginEngine* margin_engine = nullptr, bool pool_funded = false);
 
     // Record-date snapshot of every broker's holdings (the house is excluded).
     // No-op if this gameweek was already snapshotted (idempotent across restart).
@@ -64,6 +69,7 @@ private:
     CustodyLedger& ledger_;
     PersistentStore& store_;
     DividendFormula formula_;
+    bool pool_funded_;
     MarginEngine* margin_engine_;
 
     mutable std::mutex mutex_;

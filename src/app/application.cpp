@@ -47,14 +47,15 @@ Application::Application(ApplicationConfig config, const custody::SeasonProvider
                         Scheduler::Clock clock)
     : config_(std::move(config)),
       store_(make_store(config_.db_path)),
-      ledger_(*store_),
-      registry_(*store_, ledger_, config_.listing.starting_cash),
+      ledger_(*store_, config_.economy),
+      registry_(*store_, ledger_, config_.listing.starting_cash, config_.broker_cash_schedule),
       season_(ledger_, registry_),
       ctx_{&registry_, &ledger_, /*prices*/ nullptr, season_.freeze_flag()},
       server_(with_club_symbols(config_), &ctx_),
       cache_(server_.market_data_publisher()),
       house_(server_.router(), server_.outbound_sink(), ledger_, server_.reserve_session()),
-      dividends_(ledger_, *store_, config_.dividend_formula),
+      dividends_(ledger_, *store_, config_.dividend_formula, /*margin_engine*/ nullptr,
+                 config_.economy.pool_funded_dividends),
       scheduler_(season, dividends_, std::move(clock)) {
     // net_worth values holdings at the live cache (filled in now that it exists).
     ctx_.prices = &cache_;

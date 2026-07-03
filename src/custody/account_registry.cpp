@@ -47,8 +47,13 @@ std::string fnv1a_hex(const std::string& s) {
 
 }  // namespace
 
-AccountRegistry::AccountRegistry(PersistentStore& store, CustodyLedger& ledger, Cents starting_cash)
-    : store_(store), ledger_(ledger), starting_cash_(starting_cash), next_id_(LIQUIDATOR_ACCOUNT) {
+AccountRegistry::AccountRegistry(PersistentStore& store, CustodyLedger& ledger, Cents starting_cash,
+                                 std::vector<Cents> starting_cash_schedule)
+    : store_(store),
+      ledger_(ledger),
+      starting_cash_(starting_cash),
+      starting_cash_schedule_(std::move(starting_cash_schedule)),
+      next_id_(LIQUIDATOR_ACCOUNT) {
     for (auto& stored : store_.load_accounts()) {
         next_id_ = std::max(next_id_, stored.account.id);
         accounts_.emplace(stored.account.id, std::move(stored));
@@ -58,14 +63,17 @@ AccountRegistry::AccountRegistry(PersistentStore& store, CustodyLedger& ledger, 
 SignupResult AccountRegistry::signup(const std::string& broker_name) {
     Account account;
     std::string token = generate_token();
+    Cents funding = starting_cash_;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        account = Account{++next_id_, broker_name, starting_cash_};
+        if (signups_ < starting_cash_schedule_.size()) funding = starting_cash_schedule_[signups_];
+        ++signups_;
+        account = Account{++next_id_, broker_name, funding};
         store_.upsert_account(account, fnv1a_hex(token));
         accounts_.emplace(account.id, StoredAccount{account, fnv1a_hex(token)});
     }
     // Fund the account outside the registry lock (ledger has its own mutex).
-    ledger_.open_account(account.id, starting_cash_);
+    ledger_.open_account(account.id, funding);
     return SignupResult{account, token};
 }
 

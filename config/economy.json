@@ -1,0 +1,6 @@
+{
+  "_comment": "Closed-economy knobs. transaction_fee_bps: flat fee per side of every fill, basis points of traded notional (20 == 0.20%), credited to the dividend pool. ipo_proceeds_pool_bps: fraction of the house's IPO-sale proceeds diverted to the pool (3000 == 30%), seeding it from the market's own initial capital. pool_funded: dividends are paid from the pool (haircut if it can't cover them) and short pay-in-lieu is collected into it.",
+  "transaction_fee_bps": 5,
+  "ipo_proceeds_pool_bps": 3000,
+  "pool_funded": true
+}

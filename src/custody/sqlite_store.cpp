@@ -82,6 +82,10 @@ SqliteStore::SqliteStore(const std::string& path) {
          "gameweek INTEGER NOT NULL, account INTEGER NOT NULL, symbol TEXT NOT NULL, qty INTEGER NOT NULL, "
          "PRIMARY KEY(gameweek, account, symbol));");
     exec("CREATE TABLE IF NOT EXISTS paid_gameweeks (gameweek INTEGER PRIMARY KEY);");
+    // A tiny key/value table for singleton system state -- currently just the
+    // dividend-pool balance, kept write-through like cash so the closed
+    // economy survives a restart.
+    exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);");
 }
 
 SqliteStore::~SqliteStore() { sqlite3_close(db_); }
@@ -228,6 +232,20 @@ std::vector<std::uint32_t> SqliteStore::load_paid_gameweeks() {
     Stmt s(db_, "SELECT gameweek FROM paid_gameweeks;");
     while (s.step_row()) out.push_back(static_cast<std::uint32_t>(s.col_int(0)));
     return out;
+}
+
+void SqliteStore::set_pool_balance(Cents cents) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    Stmt s(db_, "INSERT INTO meta(key, value) VALUES('pool_balance', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value;");
+    s.bind_int(1, cents);
+    s.run();
+}
+
+Cents SqliteStore::load_pool_balance() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    Stmt s(db_, "SELECT value FROM meta WHERE key='pool_balance';");
+    return s.step_row() ? s.col_int(0) : 0;
 }
 
 }  // namespace exchange::custody

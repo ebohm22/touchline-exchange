@@ -92,8 +92,7 @@ struct PositionSnapshot {
     friend bool operator==(const PositionSnapshot&, const PositionSnapshot&) = default;
 };
 
-// Overflow-checked integer notional (golden rule: never silently multiply two
-// int64s for a money amount). Inputs are engine-validated (<= MAX_PRICE/MAX_QTY),
+// Overflow-checked integer notional. Inputs are engine-validated (<= MAX_PRICE/MAX_QTY),
 // so this never overflows in practice; the guard asserts rather than wrapping if
 // that ever changes.
 inline Cents notional_cents(exchange::Price price, std::int64_t qty) {
@@ -102,6 +101,18 @@ inline Cents notional_cents(exchange::Price price, std::int64_t qty) {
     assert(!overflow && "custody notional overflow");
     (void)overflow;
     return result;
+}
+
+// bps (basis points, 1/10000) of a NON-NEGATIVE cents amount, floored, computed
+// in 128 bits so a large notional * bps never overflows int64. The single
+// implementation of the transaction-fee / IPO-diversion rate math,
+// shared by the CustodyLedger (which charges it) and the season harness (which
+// must record the identical amount for the observer projections to reconcile).
+// Returns 0 for a zero/negative rate or a zero amount.
+inline Cents bps_amount(Cents amount, std::int64_t bps) {
+    if (bps <= 0 || amount <= 0) return 0;
+    const __int128 product = static_cast<__int128>(amount) * static_cast<__int128>(bps);
+    return static_cast<Cents>(product / 10'000);
 }
 
 }  // namespace exchange::custody

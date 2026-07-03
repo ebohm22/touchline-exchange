@@ -88,4 +88,15 @@ MarginConfig load_margin_config(const std::string& path) {
     return m;
 }
 
+EconomyConfig load_economy_config(const std::string& path) {
+    json j = read_json_file(path);
+    EconomyConfig e;
+    e.transaction_fee_bps = i64_or(j, "transaction_fee_bps", e.transaction_fee_bps);
+    e.ipo_proceeds_pool_bps = i64_or(j, "ipo_proceeds_pool_bps", e.ipo_proceeds_pool_bps);
+    // Loading the file IS the opt-in: default the closed economy on, overridable.
+    e.pool_funded_dividends =
+        j.contains("pool_funded") && j["pool_funded"].is_boolean() ? j["pool_funded"].get<bool>() : true;
+    return e;
+}
+
 }  // namespace exchange::custody

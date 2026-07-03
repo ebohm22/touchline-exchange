@@ -44,7 +44,11 @@ struct IntegrityReport {
 // keeps every read consistent -- the same pattern as RecordingOutboundSink.
 class CustodyLedger {
 public:
-    explicit CustodyLedger(PersistentStore& store);
+    // economy defaults to all-zero (no fee, no IPO diversion), which reproduces
+    // the prior behavior exactly: apply_account_fill moves only the trade's
+    // own cash, the pool stays at whatever the store held (0 for a fresh start),
+    // and settle_dividend is the only thing that ever touches it.
+    explicit CustodyLedger(PersistentStore& store, EconomyConfig economy = {});
 
     // Fund a freshly-created account (or the house). Sets cash to the given
     // amount; idempotent-safe to call once per account. Called by the registry
@@ -62,10 +66,27 @@ public:
     void apply_account_fill(const AccountFill& fill);
 
     // Move cash/shares directly, outside the trading path -- used by season-end
-    // relegation cash-out (credit cash, zero the position at the final price) and
-    // by the dividend engine (credit cash). Not idempotent; callers guard.
+    // relegation cash-out (credit cash, zero the position at the final price).
+    // credit_cash is NOT a conserving move (it injects/removes cash, e.g.
+    // relegated share value cashed out); the pool-aware settle_dividend below is
+    // the conserving counterpart. Not idempotent; callers guard.
     void credit_cash(AccountId account, Cents amount);
     void set_position_to_zero(AccountId account, const Symbol& symbol);
+
+    // --- dividend pool ---
+    // The one conserving cash primitive: credit `account_delta` to the account
+    // and debit the SAME amount from the pool (or the reverse when negative), in
+    // one lock acquisition, so Σ(all account cash) + pool.balance is invariant
+    // across it. A positive delta pays a long its dividend FROM the pool; a
+    // negative delta collects a short's pay-in-lieu INTO the pool. The DividendEngine reads the pool balance, then only
+    // ever pays out <= that balance, so the pool never goes negative even under
+    // concurrent fee inflow (which can only raise it).
+    void settle_dividend(AccountId account, Cents account_delta);
+    Cents dividend_pool_balance() const;
+    // Σ(cash over every account, house included) + pool.balance. The closed-
+    // economy invariant checks this equals the total initial cash allocation at
+    // every point during the season.
+    Cents total_system_cash() const;
 
     // --- reservations (short-sell gate) ---
     // Atomically check-and-reserve `qty` shares for a pending sell, in one lock
@@ -131,7 +152,15 @@ private:
         return symbol + '|' + std::to_string(fill_seq) + (side == exchange::Side::Sell ? "|S" : "|B");
     }
 
+    // Charge the transaction fee (both sides) + the house's IPO-proceeds
+    // diversion for one just-applied fill. Requires mutex_ held; mutates `cash`
+    // (the filling account's, already trade-adjusted by the caller) and pool_,
+    // persisting both. A no-op when economy_ is all-zero.
+    void apply_fee_and_diversion_locked(const AccountFill& fill, Cents proceeds, Cents& cash);
+
     PersistentStore& store_;
+    EconomyConfig economy_;
+    DividendPool pool_;
     mutable std::mutex mutex_;
 
     std::unordered_map<AccountId, Cents> cash_;

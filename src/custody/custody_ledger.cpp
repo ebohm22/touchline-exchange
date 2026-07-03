@@ -4,7 +4,8 @@
 
 namespace exchange::custody {
 
-CustodyLedger::CustodyLedger(PersistentStore& store) : store_(store) {
+CustodyLedger::CustodyLedger(PersistentStore& store, EconomyConfig economy)
+    : store_(store), economy_(economy) {
     // Rebuild in-memory state from durable storage. A fresh (NullStore or empty
     // SQLite) start yields empty maps; a restart restores exactly what was
     // persisted, including the processed-fill dedupe set so replays are no-ops.
@@ -16,6 +17,7 @@ CustodyLedger::CustodyLedger(PersistentStore& store) : store_(store) {
     for (const auto& pf : store_.load_processed_fills()) {
         processed_.insert(dedupe_key(pf.symbol, pf.fill_seq, pf.side));
     }
+    pool_.balance = store_.load_pool_balance();
 }
 
 void CustodyLedger::open_account(AccountId account, Cents starting_cash) {
@@ -51,12 +53,33 @@ void CustodyLedger::apply_account_fill(const AccountFill& fill) {
         cash += proceeds;
         pos -= fill.qty;
     }
+    // The transaction fee (both sides) + the house's IPO-proceeds
+    // diversion move cash from this account into the pool -- a no-op when the
+    // economy config is all-zero, so existing callers/tests are unchanged.
+    apply_fee_and_diversion_locked(fill, proceeds, cash);
     // Note: share reservations (short-sell prevention) are released explicitly by
     // the gateway across a sell order's whole lifecycle (fill / cancel / reject),
     // not here -- the ledger only owns the reserve/release primitives, so the
     // house's own attributed sells (which never reserve) need no special-casing.
     store_.set_cash(fill.account, cash);
     store_.set_position(fill.account, fill.symbol, pos);
+}
+
+void CustodyLedger::apply_fee_and_diversion_locked(const AccountFill& fill, Cents proceeds, Cents& cash) {
+    Cents to_pool = 0;
+    // The flat transaction fee, charged to whichever account this fill side
+    // belongs to (so both counterparties of a trade pay, each on its own side).
+    to_pool += bps_amount(proceeds, economy_.transaction_fee_bps);
+    // The house/underwriter's IPO sales additionally divert a slice of the sale
+    // proceeds into the pool -- seeding it from the market's own initial capital
+    // Only the house's SELL side.
+    if (fill.account == HOUSE_ACCOUNT && fill.side == exchange::Side::Sell) {
+        to_pool += bps_amount(proceeds, economy_.ipo_proceeds_pool_bps);
+    }
+    if (to_pool == 0) return;
+    cash -= to_pool;
+    pool_.balance += to_pool;
+    store_.set_pool_balance(pool_.balance);
 }
 
 void CustodyLedger::credit_cash(AccountId account, Cents amount) {
@@ -70,6 +93,27 @@ void CustodyLedger::set_position_to_zero(AccountId account, const Symbol& symbol
     std::lock_guard<std::mutex> lock(mutex_);
     positions_[account][symbol] = 0;
     store_.set_position(account, symbol, 0);
+}
+
+void CustodyLedger::settle_dividend(AccountId account, Cents account_delta) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    Cents& cash = cash_[account];
+    cash += account_delta;
+    pool_.balance -= account_delta;  // conserving: Σ cash + pool unchanged
+    store_.set_cash(account, cash);
+    store_.set_pool_balance(pool_.balance);
+}
+
+Cents CustodyLedger::dividend_pool_balance() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return pool_.balance;
+}
+
+Cents CustodyLedger::total_system_cash() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    Cents total = pool_.balance;
+    for (const auto& [account, cents] : cash_) total += cents;
+    return total;
 }
 
 Cents CustodyLedger::equity_locked(AccountId account, const PriceOracle& prices) const {

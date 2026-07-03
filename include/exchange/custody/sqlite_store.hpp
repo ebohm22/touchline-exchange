@@ -50,6 +50,9 @@ public:
     void mark_gameweek_paid(std::uint32_t gameweek) override;
     std::vector<std::uint32_t> load_paid_gameweeks() override;
 
+    void set_pool_balance(Cents cents) override;
+    Cents load_pool_balance() override;
+
 private:
     void exec(const char* sql);  // run a statement with no bindings/results
 

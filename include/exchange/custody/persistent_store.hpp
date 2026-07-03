@@ -59,6 +59,12 @@ public:
     virtual std::vector<PositionSnapshot> load_snapshots() = 0;
     virtual void mark_gameweek_paid(std::uint32_t gameweek) = 0;
     virtual std::vector<std::uint32_t> load_paid_gameweeks() = 0;
+
+    // --- dividend pool ---
+    // The single system-level pool balance, write-through like cash so the
+    // closed economy survives a restart. load returns 0 for a fresh store.
+    virtual void set_pool_balance(Cents cents) = 0;
+    virtual Cents load_pool_balance() = 0;
 };
 
 // A no-op store: nothing is persisted, every load returns empty. The default for
@@ -83,6 +89,9 @@ public:
     std::vector<PositionSnapshot> load_snapshots() override { return {}; }
     void mark_gameweek_paid(std::uint32_t) override {}
     std::vector<std::uint32_t> load_paid_gameweeks() override { return {}; }
+
+    void set_pool_balance(Cents) override {}
+    Cents load_pool_balance() override { return 0; }
 };
 
 }  // namespace exchange::custody
