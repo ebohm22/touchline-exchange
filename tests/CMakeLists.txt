@@ -26,7 +26,7 @@ target_link_libraries(unit_tests PRIVATE
 # fast executable rather than server_tests below. The Phase 6 `custody` layer is
 # likewise Boost/Asio-free, so its unit tests live here too.
 if(EXCHANGE_BUILD_SERVER)
-  target_link_libraries(unit_tests PRIVATE server_core custody sim_core)
+  target_link_libraries(unit_tests PRIVATE server_core custody sim_core observer_core)
   target_sources(unit_tests PRIVATE
     server/custody/test_custody_ledger.cpp
     server/custody/test_account_registry.cpp
@@ -40,7 +40,10 @@ if(EXCHANGE_BUILD_SERVER)
     sim/test_belief_model.cpp
     sim/test_valuation_model.cpp
     sim/test_archetypes.cpp
-    sim/test_shadow_book.cpp)
+    sim/test_shadow_book.cpp
+    observer/test_season_event_codec.cpp
+    observer/test_season_recording.cpp
+    observer/test_projections.cpp)
 endif()
 
 # Slightly relaxed warnings for tests: Catch2 macros can trip -Wconversion in a
@@ -75,11 +78,13 @@ if(EXCHANGE_BUILD_SERVER)
     server/app/test_season_controller.cpp
     server/app/test_persistence_restart.cpp
     server/app/test_integration_brokerage.cpp
-    server/sim/test_season_simulator.cpp)
+    server/sim/test_season_simulator.cpp
+    server/observer/test_observer_server.cpp)
 
   target_link_libraries(server_tests PRIVATE
     server_app
     sim_runner
+    server_observer
     Catch2::Catch2WithMain)
 
   if(EXCHANGE_TSAN)

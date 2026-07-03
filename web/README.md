@@ -48,3 +48,34 @@ tied back to the exact submission. A level in the ladder where this tab holds a
 resting order is marked with a dot — the shared market-data book is aggregated
 per level (it exposes no per-order identity), so the UI marks *that a level is
 mine*, never *how much of it* is.
+
+## Season observer dashboard (`observer.html`)
+
+A second, **read-only** page: the spectator view of a whole
+simulated season — full leaderboard, every trade with both account
+identities, holdings, results, dividends — with a scrub bar that replays any
+moment. It never submits anything; its only inputs are the observer feed and
+recording files.
+
+Two ways to feed it (same data, same code path):
+
+- **Live** — run a season serving the observer feed, then click *Connect
+  live* (the page defaults to `ws://localhost:9003`):
+
+  ```sh
+  ./build/debug/src/sim/season_sim --observer-port 9003 --pace-ms 5
+  # --pace-ms slows the season to a watchable speed; omit for full speed.
+  # The feed keeps serving after the season ends — Ctrl-C to exit.
+  ```
+
+- **Replay** — record a season to a JSON-lines file, then *Load recording…*
+  (no server process needed at all):
+
+  ```sh
+  ./build/debug/src/sim/season_sim --record season.jsonl
+  ```
+
+The scrub bar is the whole model: **LIVE** pins the view to the newest event;
+dragging (or the GW buttons) parks it at any historical sequence number, and
+every panel re-projects from the event log to exactly that moment. Charts are
+Chart.js from a pinned CDN — still no build step.

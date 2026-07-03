@@ -1,0 +1,120 @@
+/* Season observer dashboard -- layered over styles.css: same dark
+   palette and .panel/.pill language as the trading UI, plus the dashboard
+   grid, the scrub bar and the chart boxes this page adds. */
+
+.source-controls { display: flex; align-items: center; gap: 8px; }
+.source-controls input[type="text"] {
+  background: #0d1117; color: var(--text);
+  border: 1px solid var(--panel-border); border-radius: 6px;
+  padding: 6px 8px; font-size: 13px; width: 190px;
+  font-variant-numeric: tabular-nums;
+}
+.source-controls button, .file-btn {
+  background: var(--accent); color: #fff; border: none; border-radius: 6px;
+  padding: 6px 14px; cursor: pointer; font-size: 13px; display: inline-block;
+}
+.file-btn { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.source-controls button:hover, .file-btn:hover { filter: brightness(1.15); }
+
+/* ---- scrub bar ------------------------------------------------------------ */
+.scrub-bar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 20px 4px; max-width: 1500px; margin: 0 auto; width: 100%;
+}
+.live-btn {
+  border-radius: 6px; border: 1px solid var(--panel-border);
+  background: transparent; color: var(--muted);
+  font-weight: 700; font-size: 12px; letter-spacing: 1px;
+  padding: 5px 12px; cursor: pointer;
+}
+.live-btn[data-live="on"] { color: #fff; background: var(--ask); border-color: var(--ask); }
+.step-btn {
+  background: transparent; color: var(--muted); border: 1px solid var(--panel-border);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer;
+}
+.step-btn:hover { color: var(--text); }
+#scrub { flex: 1; accent-color: var(--accent); }
+.scrub-label { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.gw-jump {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  padding: 2px 20px 8px; max-width: 1500px; margin: 0 auto; width: 100%;
+}
+.gw-jump button {
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--panel-border); border-radius: 4px;
+  font-size: 11px; padding: 2px 7px; cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.gw-jump button:hover { color: var(--text); border-color: var(--muted); }
+.gw-jump button.at { color: #fff; background: var(--accent); border-color: var(--accent); }
+
+/* ---- dashboard grid -------------------------------------------------------- */
+.observer-grid {
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 1500px;
+}
+.overview-panel { grid-column: 1; }
+.market-panel { grid-column: 2; }
+.tape-panel-obs { grid-column: 1 / -1; max-height: 340px; overflow-y: auto; }
+.club-panel { grid-column: 1; }
+.bot-panel { grid-column: 2; }
+.gw-panel { grid-column: 1 / -1; }
+
+.panel h3 { font-size: 12px; color: var(--muted); font-weight: 600; margin: 12px 0 6px; }
+.panel select {
+  background: #0d1117; color: var(--text);
+  border: 1px solid var(--panel-border); border-radius: 6px;
+  padding: 3px 6px; font-size: 13px;
+}
+
+/* leaderboard */
+.lbtable td { border-bottom: 1px solid #21262d; }
+.lbtable tbody tr { cursor: pointer; }
+.lbtable tbody tr:hover { background: rgba(56, 139, 253, 0.08); }
+.lbtable .up { color: var(--up); }
+.lbtable .down { color: var(--down); }
+.lbtable .rank { color: var(--muted); }
+
+/* sparkline market grid */
+.sparkline-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px;
+}
+.spark-card {
+  border: 1px solid var(--panel-border); border-radius: 6px;
+  padding: 6px 8px 2px; cursor: pointer;
+}
+.spark-card:hover { border-color: var(--accent); }
+.spark-card .spark-head { display: flex; justify-content: space-between; font-size: 12px; }
+.spark-card .spark-sym { font-weight: 700; }
+.spark-card .spark-px { font-variant-numeric: tabular-nums; }
+.spark-card .spark-delta { font-size: 11px; font-variant-numeric: tabular-nums; }
+/* Chart.js responsive sizing needs a dedicated fixed-height, positioned box,
+   or the canvas re-measures its parent and grows without bound. */
+.spark-card .spark-box { position: relative; height: 30px; }
+
+/* tape */
+.obstape td { border-bottom: 1px solid #21262d; font-variant-numeric: tabular-nums; }
+.obstape tr.buy td.px { color: var(--bid); }
+.obstape tr.sell td.px { color: var(--ask); }
+.tape-filters { float: right; display: flex; gap: 6px; }
+
+/* club / bot detail */
+.club-price { float: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.chart-box { position: relative; height: 180px; margin: 6px 0 4px; }
+.club-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.club-columns td { border-bottom: 1px solid #21262d; font-variant-numeric: tabular-nums; font-size: 13px; }
+.result-w { color: var(--up); }
+.result-l { color: var(--down); }
+.result-d { color: var(--muted); }
+td.side-buy { color: var(--bid); font-weight: 600; }
+td.side-sell { color: var(--ask); font-weight: 600; }
+
+.gw-panel table { margin-bottom: 4px; }
+.gw-panel td { border-bottom: 1px solid #21262d; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+  .observer-grid { grid-template-columns: 1fr; }
+  .overview-panel, .market-panel, .club-panel, .bot-panel { grid-column: 1; }
+  .tape-panel-obs, .gw-panel { grid-column: 1; }
+}

@@ -113,6 +113,11 @@ if(EXCHANGE_BUILD_SERVER)
   # Built before src/server because the order-entry gateway links it.
   add_subdirectory(src/custody)
 
+  # observer_core: the season recording + projections (custody types +
+  # JSON only, no networking). Built before src/server because the observer
+  # WebSocket feed (server_observer) serves it.
+  add_subdirectory(src/observer)
+
   add_subdirectory(src/server)
 
   # The Phase 6 application composition layer (house/season/scheduler/wiring),

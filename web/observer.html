@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fantasy EPL Exchange · season observer</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="observer.css" />
+  <!-- Chart.js via CDN: visualization IS this page's product (plan 3.3), and
+       a pinned UMD build keeps the bundle build-free like the rest of web/. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Season Observer</h1>
+    <div class="source-controls">
+      <input type="text" id="ws-url" value="ws://localhost:9003" spellcheck="false" />
+      <button type="button" id="connect-btn">Connect live</button>
+      <label class="file-btn" for="file-input">Load recording…</label>
+      <input type="file" id="file-input" accept=".jsonl,.txt,application/jsonl" hidden />
+    </div>
+    <div class="conn-status">
+      <span id="event-count" class="pill">0 events</span>
+      <span id="feed-status" class="pill" data-state="down">observer feed</span>
+    </div>
+  </header>
+
+  <!-- The scrub bar (plan 2.5): ONE shared value -- the current sequence
+       number -- drives every panel below. "Live" just pins it to the newest
+       event; dragging unpins it. There is no separate replay mode. -->
+  <div class="scrub-bar">
+    <button type="button" id="live-btn" class="live-btn" data-live="off">LIVE</button>
+    <button type="button" id="gw-prev" class="step-btn" title="previous gameweek">◀</button>
+    <input type="range" id="scrub" min="0" max="0" value="0" step="1" />
+    <button type="button" id="gw-next" class="step-btn" title="next gameweek">▶</button>
+    <span id="scrub-label" class="scrub-label muted">no season loaded</span>
+  </div>
+  <div class="gw-jump" id="gw-jump"></div>
+
+  <main class="observer-grid">
+    <!-- Overview: leaderboard + at-a-glance market (plan 2.4) -->
+    <section class="panel overview-panel">
+      <h2>Leaderboard <span class="muted">net worth, live-priced</span></h2>
+      <table class="lbtable">
+        <thead><tr><th>#</th><th>Bot</th><th class="num">Cash</th><th class="num">Holdings</th>
+          <th class="num">Net worth</th><th class="num">Δ season</th></tr></thead>
+        <tbody id="leaderboard-body"></tbody>
+      </table>
+      <p id="leaderboard-empty" class="empty">Connect to a live season or load a recording.</p>
+    </section>
+
+    <section class="panel market-panel">
+      <h2>The market <span class="muted">every club at this moment</span></h2>
+      <div id="sparkline-grid" class="sparkline-grid"></div>
+    </section>
+
+    <!-- Global trade tape: both sides' identities on every row -- the
+         observer's deliberately elevated view (plan 2.4 / 3.1). -->
+    <section class="panel tape-panel-obs">
+      <h2>Trade tape
+        <span class="tape-filters">
+          <select id="tape-symbol"><option value="">all clubs</option></select>
+          <select id="tape-account"><option value="">all accounts</option></select>
+        </span>
+      </h2>
+      <table class="obstape">
+        <thead><tr><th>GW</th><th>Club</th><th class="num">Price</th><th class="num">Qty</th>
+          <th>Buyer</th><th>Seller</th></tr></thead>
+        <tbody id="tape-body"></tbody>
+      </table>
+    </section>
+
+    <!-- Club detail (plan 2.4): price chart, holders, results, dividends -->
+    <section class="panel club-panel">
+      <h2>Club <select id="club-select"></select>
+        <span id="club-price" class="club-price"></span></h2>
+      <div class="chart-box"><canvas id="club-chart"></canvas></div>
+      <div class="club-columns">
+        <div>
+          <h3>Holders</h3>
+          <table><thead><tr><th>Account</th><th class="num">Shares</th><th class="num">%</th></tr></thead>
+            <tbody id="club-holders"></tbody></table>
+        </div>
+        <div>
+          <h3>Results &amp; dividends</h3>
+          <table><thead><tr><th>GW</th><th>Fixture</th><th class="num">Score</th><th class="num">Div/share</th></tr></thead>
+            <tbody id="club-results"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bot detail (plan 2.4): one bot's whole season -->
+    <section class="panel bot-panel">
+      <h2>Bot <select id="bot-select"></select>
+        <span id="bot-headline" class="club-price"></span></h2>
+      <div class="chart-box"><canvas id="bot-chart"></canvas></div>
+      <div class="club-columns">
+        <div>
+          <h3>Holdings</h3>
+          <table><thead><tr><th>Club</th><th class="num">Shares</th><th class="num">Value</th></tr></thead>
+            <tbody id="bot-holdings"></tbody></table>
+        </div>
+        <div>
+          <h3>Recent trades <span id="bot-trade-count" class="muted"></span></h3>
+          <table><thead><tr><th>GW</th><th>Club</th><th></th><th class="num">Qty</th><th class="num">Price</th></tr></thead>
+            <tbody id="bot-trades"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gameweek panel (plan 2.4): one week across all clubs -->
+    <section class="panel gw-panel">
+      <h2>Gameweek <select id="gw-select"></select>
+        <span id="gw-headline" class="muted"></span></h2>
+      <table><thead><tr><th>Fixture</th><th class="num">Score</th>
+        <th class="num">Div/share H</th><th class="num">Div/share A</th></tr></thead>
+        <tbody id="gw-fixtures"></tbody></table>
+      <h3>Dividends paid</h3>
+      <table><thead><tr><th>Bot</th><th class="num">Total</th></tr></thead>
+        <tbody id="gw-dividends"></tbody></table>
+    </section>
+  </main>
+
+  <script src="observer.js"></script>
+</body>
+</html>

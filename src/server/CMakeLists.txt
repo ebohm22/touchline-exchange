@@ -67,6 +67,19 @@ add_library(server_orderentry
 target_link_libraries(server_orderentry PUBLIC server_core server_protocol custody Boost::headers nlohmann_json::nlohmann_json)
 target_link_libraries(server_orderentry PRIVATE exchange_warnings)
 
+# server_observer: the read-only spectator feed (Boost.Beast + Boost.Asio). A
+# FOURTH deliberately separate io_context stack. Unlike every other server
+# target it touches no router, no sink and no ledger -- its only collaborator
+# is the observer_core SeasonRecording it streams, which is what makes the
+# feed read-only by construction. Deliberately NOT composed into
+# server_net/ExchangeServer: the elevated-access observer endpoint exists only
+# where a simulation (or a test) explicitly wires it up.
+add_library(server_observer
+  observer/observer_connection.cpp
+  observer/observer_server.cpp)
+target_link_libraries(server_observer PUBLIC observer_core Boost::headers nlohmann_json::nlohmann_json)
+target_link_libraries(server_observer PRIVATE exchange_warnings)
+
 # ExchangeServer composes all three stacks (TCP order entry + WS market data +
 # WS order-entry gateway), so it's the one place that links them together.
 target_link_libraries(server_net PUBLIC server_marketdata server_orderentry)
