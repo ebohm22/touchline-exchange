@@ -163,7 +163,9 @@ TEST_CASE("08 concurrent apply_account_fill of distinct fills is race-free", "[c
 TEST_CASE("09 concurrent share reservations never exceed the held position", "[custody-ledger]") {
     // The check-then-fill race: many concurrent one-share reservations against a
     // fixed holding must grant EXACTLY the position, never more (that would let
-    // an account oversell). try_reserve_shares is the atomic gate.
+    // an account oversell). try_reserve_sell is the atomic gate; passing no
+    // oracle/config is the "shorting disabled" mode, irrelevant here since the
+    // reservations never go beyond the held position.
     constexpr int kThreads = 8;
     constexpr int kPerThread = 20;  // 160 attempts against 50 shares
     constexpr Shares kHeld = 50;
@@ -177,7 +179,9 @@ TEST_CASE("09 concurrent share reservations never exceed the held position", "[c
     for (int t = 0; t < kThreads; ++t) {
         threads.emplace_back([&] {
             for (int i = 0; i < kPerThread; ++i) {
-                if (ledger.try_reserve_shares(2, "ARS", 1)) granted.fetch_add(1);
+                if (ledger.try_reserve_sell(2, "ARS", 1, nullptr, nullptr) == ReserveOutcome::Ok) {
+                    granted.fetch_add(1);
+                }
             }
         });
     }
@@ -186,4 +190,113 @@ TEST_CASE("09 concurrent share reservations never exceed the held position", "[c
     REQUIRE(granted.load() == kHeld);
     REQUIRE(ledger.reserved(2, "ARS") == kHeld);
     REQUIRE(ledger.available(2, "ARS") == 0);
+}
+
+TEST_CASE("10 a sell within held position is accepted with no margin system configured",
+          "[custody-ledger]") {
+    NullStore store;
+    CustodyLedger ledger(store);
+    ledger.issue_shares(2, "ARS", 50);
+
+    auto outcome = ledger.try_reserve_sell(2, "ARS", 50, nullptr, nullptr);
+
+    REQUIRE(outcome == ReserveOutcome::Ok);
+    REQUIRE(ledger.reserved(2, "ARS") == 50);
+}
+
+TEST_CASE("11 a sell beyond held position is rejected as shorting-disabled with no margin config",
+          "[custody-ledger]") {
+    NullStore store;
+    CustodyLedger ledger(store);
+    ledger.open_account(2, 1'000'000);
+
+    auto outcome = ledger.try_reserve_sell(2, "ARS", 5, nullptr, nullptr);  // holds 0
+
+    REQUIRE(outcome == ReserveOutcome::ShortingDisabled);
+    REQUIRE(ledger.reserved(2, "ARS") == 0);
+}
+
+TEST_CASE("12 a sell beyond held position opens a short when equity covers initial margin",
+          "[custody-ledger]") {
+    NullStore store;
+    CustodyLedger ledger(store);
+    ledger.issue_shares(HOUSE_ACCOUNT, "ARS", 10'000);  // ample issuance, cap is not the binding constraint
+    ledger.open_account(2, 1'000'000);  // ample cash, no ARS position
+    MapOracle oracle;
+    oracle.set("ARS", 500);
+    MarginConfig cfg;  // defaults: initial_buffer 0.5
+
+    // Short 10 @500: short_liability = 5'000, required equity = 7'500 <= 1,000,000.
+    auto outcome = ledger.try_reserve_sell(2, "ARS", 10, &oracle, &cfg);
+
+    REQUIRE(outcome == ReserveOutcome::Ok);
+    REQUIRE(ledger.reserved(2, "ARS") == 10);
+}
+
+TEST_CASE("13 a sell beyond held position is rejected for insufficient equity, no partial reservation",
+          "[custody-ledger]") {
+    NullStore store;
+    CustodyLedger ledger(store);
+    ledger.open_account(2, 1'000);  // tiny cash, no ARS position
+    MapOracle oracle;
+    oracle.set("ARS", 500);
+    MarginConfig cfg;
+
+    // Short 1'000 @500: short_liability = 500'000, required = 750'000 > equity 1'000.
+    auto outcome = ledger.try_reserve_sell(2, "ARS", 1'000, &oracle, &cfg);
+
+    REQUIRE(outcome == ReserveOutcome::InsufficientMargin);
+    REQUIRE(ledger.reserved(2, "ARS") == 0);
+}
+
+TEST_CASE("14 a sell that would push aggregate short interest over the cap is rejected "
+          "even with ample margin",
+          "[custody-ledger]") {
+    NullStore store;
+    CustodyLedger ledger(store);
+    ledger.issue_shares(HOUSE_ACCOUNT, "ARS", 100);  // issued=100, cap 40% => 40 shares
+    ledger.open_account(2, 1'000'000);
+    MapOracle oracle;
+    oracle.set("ARS", 10);  // cheap, so margin is never the binding constraint
+    MarginConfig cfg;
+
+    auto outcome = ledger.try_reserve_sell(2, "ARS", 50, &oracle, &cfg);  // 50 > 40-share cap
+
+    REQUIRE(outcome == ReserveOutcome::ShortInterestCapExceeded);
+    REQUIRE(ledger.reserved(2, "ARS") == 0);
+}
+
+TEST_CASE("15 two accounts' sequential short opens: the second is rejected once the "
+          "aggregate cap would be exceeded",
+          "[custody-ledger]") {
+    NullStore store;
+    CustodyLedger ledger(store);
+    ledger.issue_shares(HOUSE_ACCOUNT, "ARS", 100);  // cap = 40 shares
+    ledger.open_account(2, 1'000'000);
+    ledger.open_account(3, 1'000'000);
+    MapOracle oracle;
+    oracle.set("ARS", 10);
+    MarginConfig cfg;
+
+    auto first = ledger.try_reserve_sell(2, "ARS", 30, &oracle, &cfg);   // aggregate -> 30, within cap
+    auto second = ledger.try_reserve_sell(3, "ARS", 15, &oracle, &cfg);  // would push to 45 > 40
+
+    REQUIRE(first == ReserveOutcome::Ok);
+    REQUIRE(second == ReserveOutcome::ShortInterestCapExceeded);
+    REQUIRE(ledger.reserved(2, "ARS") == 30);   // untouched by the second, rejected attempt
+    REQUIRE(ledger.reserved(3, "ARS") == 0);
+}
+
+TEST_CASE("16 short_interest reflects actual filled short positions, not pending reservations",
+          "[custody-ledger]") {
+    NullStore store;
+    CustodyLedger ledger(store);
+    ledger.open_account(2, 1'000'000);
+
+    ledger.apply_account_fill(sell(2, "ARS", 500, 10, 1));  // no prior position: goes to -10
+    REQUIRE(ledger.position(2, "ARS") == -10);
+    REQUIRE(ledger.short_interest("ARS") == 10);
+
+    ledger.apply_account_fill(buy(2, "ARS", 500, 4, 2));  // covers 4: position -6
+    REQUIRE(ledger.short_interest("ARS") == 6);
 }

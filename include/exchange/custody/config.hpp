@@ -38,4 +38,27 @@ struct DividendFormula {
     Cents clean_sheet_bonus = 10; // conceded zero
 };
 
+// Margin knobs. Opening/increasing a short requires equity >=
+// (1 + initial_buffer) * resulting short_liability; once open, equity must
+// stay >= maintenance_ratio * current short_liability, marked to market
+// continuously. short_interest_cap_fraction bounds aggregate short interest
+// per symbol as a fraction of that symbol's total issued shares (the
+// aggregate-cap substitute for a real borrow/lend market). grace_window_s is
+// how long (in simulated-clock seconds) a maintenance breach may self-cure
+// before forced liquidation; 0 means immediate liquidation on breach.
+struct MarginConfig {
+    double        initial_buffer = 0.5;
+    double        maintenance_ratio = 0.30;
+    double        short_interest_cap_fraction = 0.40;
+    std::int64_t  grace_window_s = 0;
+    // Forced-liquidation aggressiveness: each incremental order bounds
+    // its marketable limit at (best_ask + liquidation_bound_ticks) -- never an
+    // unbounded market order -- and requests at most
+    // ceil(remaining_short * liquidation_chunk_fraction) shares, closing the
+    // largest short liability first and re-checking after every fill rather
+    // than dumping the whole position in one order.
+    std::int64_t  liquidation_bound_ticks = 50;
+    double        liquidation_chunk_fraction = 0.5;
+};
+
 }  // namespace exchange::custody

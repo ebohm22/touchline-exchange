@@ -40,6 +40,11 @@ public:
 protected:
     // The biased fan reuses the value logic but refuses to part with its clubs.
     virtual bool may_sell(const custody::Symbol&) const { return true; }
+    // The short-biased skeptic reuses the same value logic but
+    // refuses to buy back (cover) a short in its skeptic clubs -- the mirror
+    // image of may_sell, since a fundamentalist can now express "overvalued"
+    // as a real short rather than only abstaining.
+    virtual bool may_cover(const custody::Symbol&) const { return true; }
 
 private:
     FundamentalistParams params_;
@@ -122,6 +127,27 @@ protected:
 
 private:
     std::set<custody::Symbol> fan_clubs_;
+};
+
+// --- Skeptic: a fundamentalist whose beliefs are permanently, negatively ----
+// skewed -- the mirror of the biased fan. The skew lives in BeliefParams::bias
+// (negative, evidence-immune, same
+// mechanism BiasedFanPolicy uses positively); the policy adds the behavioral
+// half: it never covers (buys back) a short in a club it's permanently
+// skeptical of, mirroring the fan's "never sells" -- both are guaranteed,
+// persistent, one-sided positions all season.
+class SkepticPolicy : public FundamentalistPolicy {
+public:
+    SkepticPolicy(FundamentalistParams params, std::set<custody::Symbol> skeptic_clubs)
+        : FundamentalistPolicy(params), skeptic_clubs_(std::move(skeptic_clubs)) {}
+
+    std::string_view archetype() const override { return "skeptic"; }
+
+protected:
+    bool may_cover(const custody::Symbol& symbol) const override { return skeptic_clubs_.count(symbol) == 0; }
+
+private:
+    std::set<custody::Symbol> skeptic_clubs_;
 };
 
 // --- Fixture-aware bettor: pre-match matchup trading, reverted after --------

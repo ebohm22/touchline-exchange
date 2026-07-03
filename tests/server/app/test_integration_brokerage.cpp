@@ -167,3 +167,36 @@ TEST_CASE("01 full brokerage lifecycle end to end", "[capstone]") {
     app.stop();
     server_thread.join();
 }
+
+TEST_CASE("02 with margin wired, a sell beyond holdings opens a real short",
+          "[capstone]") {
+    ApplicationConfig cfg;
+    cfg.server.io_thread_count = 2;
+    cfg.clubs = {ClubConfig{"ARS", "Arsenal", 50, 5'000}};
+    cfg.margin = MarginConfig{};  // defaults: initial_buffer 0.5, cap 0.4, etc.
+
+    StaticSeasonProvider season({}, {});
+    std::atomic<std::int64_t> now{0};
+    Application app(std::move(cfg), season, [&now] { return now.load(); });
+    REQUIRE(app.margin_engine() != nullptr);
+    std::thread server_thread([&] { app.server().run(); });
+    const unsigned short port = app.server().order_entry_ws_port();
+
+    boost::asio::io_context io;
+    TestWsClient alice(io, port);
+    alice.send(json{{"type", "signup"}, {"broker_name", "alice"}});
+    const auto alice_id = alice.recv()["account_id"].get<AccountId>();
+
+    // Alice holds nothing, sells 10 -- old behavior would reject
+    // "insufficient_shares" outright; with margin wired, ample cash covers
+    // the initial margin requirement and it opens a short instead. Nothing
+    // crosses (the house's resting order is on the SAME side, a sell).
+    alice.send(sell("ARS", 1'000, 10));
+    json reply = alice.recv();
+    REQUIRE(reply["type"] == "ack");
+    REQUIRE(app.ledger().position(alice_id, "ARS") == 0);  // nothing filled yet
+    REQUIRE(app.ledger().reserved(alice_id, "ARS") == 10);  // accepted and reserved as an opening short
+
+    app.stop();
+    server_thread.join();
+}

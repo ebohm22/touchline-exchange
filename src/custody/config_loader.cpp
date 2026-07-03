@@ -23,6 +23,14 @@ Cents get_or(const json& j, const char* key, Cents fallback) {
     return j.contains(key) && j[key].is_number() ? j[key].get<Cents>() : fallback;
 }
 
+double dbl_or(const json& j, const char* key, double fallback) {
+    return j.contains(key) && j[key].is_number() ? j[key].get<double>() : fallback;
+}
+
+std::int64_t i64_or(const json& j, const char* key, std::int64_t fallback) {
+    return j.contains(key) && j[key].is_number() ? j[key].get<std::int64_t>() : fallback;
+}
+
 }  // namespace
 
 std::vector<ClubConfig> load_clubs(const std::string& path) {
@@ -66,6 +74,18 @@ StaticSeasonProvider load_static_season(const std::string& path) {
                                       r.at("away_goals").get<int>(), r.value("final", true)});
     }
     return StaticSeasonProvider(std::move(fixtures), std::move(results));
+}
+
+MarginConfig load_margin_config(const std::string& path) {
+    json j = read_json_file(path);
+    MarginConfig m;  // any absent key keeps its default
+    m.initial_buffer = dbl_or(j, "initial_buffer", m.initial_buffer);
+    m.maintenance_ratio = dbl_or(j, "maintenance_ratio", m.maintenance_ratio);
+    m.short_interest_cap_fraction = dbl_or(j, "short_interest_cap_fraction", m.short_interest_cap_fraction);
+    m.grace_window_s = i64_or(j, "grace_window_s", m.grace_window_s);
+    m.liquidation_bound_ticks = i64_or(j, "liquidation_bound_ticks", m.liquidation_bound_ticks);
+    m.liquidation_chunk_fraction = dbl_or(j, "liquidation_chunk_fraction", m.liquidation_chunk_fraction);
+    return m;
 }
 
 }  // namespace exchange::custody

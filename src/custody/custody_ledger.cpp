@@ -72,16 +72,129 @@ void CustodyLedger::set_position_to_zero(AccountId account, const Symbol& symbol
     store_.set_position(account, symbol, 0);
 }
 
-bool CustodyLedger::try_reserve_shares(AccountId account, const Symbol& symbol, Shares qty) {
+Cents CustodyLedger::equity_locked(AccountId account, const PriceOracle& prices) const {
+    Cents equity = 0;
+    if (auto it = cash_.find(account); it != cash_.end()) equity = it->second;
+    if (auto ait = positions_.find(account); ait != positions_.end()) {
+        for (const auto& [symbol, qty] : ait->second) {
+            if (qty != 0) equity += notional_cents(prices.last_price(symbol), qty);
+        }
+    }
+    return equity;
+}
+
+Shares CustodyLedger::aggregate_prospective_short_excluding_locked(const Symbol& symbol,
+                                                                   AccountId excluding) const {
+    // An account with an in-flight short-opening reservation but no fill yet
+    // has a reserved_ entry with NO corresponding positions_ entry -- so the
+    // set of accounts to consider is the union of both maps' keys for this
+    // symbol, not positions_ alone.
+    std::unordered_set<AccountId> accounts;
+    for (const auto& [account, by_symbol] : positions_) {
+        if (by_symbol.count(symbol) != 0) accounts.insert(account);
+    }
+    for (const auto& [account, by_symbol] : reserved_) {
+        if (by_symbol.count(symbol) != 0) accounts.insert(account);
+    }
+
+    Shares total = 0;
+    for (AccountId account : accounts) {
+        if (account == excluding) continue;
+        Shares held = 0;
+        if (auto ait = positions_.find(account); ait != positions_.end()) {
+            if (auto sit = ait->second.find(symbol); sit != ait->second.end()) held = sit->second;
+        }
+        Shares res = 0;
+        if (auto rit = reserved_.find(account); rit != reserved_.end()) {
+            if (auto rsit = rit->second.find(symbol); rsit != rit->second.end()) res = rsit->second;
+        }
+        const Shares netted = held - res;
+        if (netted < 0) total += -netted;
+    }
+    return total;
+}
+
+ReserveOutcome CustodyLedger::try_reserve_sell(AccountId account, const Symbol& symbol, Shares qty,
+                                               const PriceOracle* prices, const MarginConfig* cfg) {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (qty <= 0) return ReserveOutcome::ShortingDisabled;
+
     Shares held = 0;
     if (auto ait = positions_.find(account); ait != positions_.end()) {
         if (auto sit = ait->second.find(symbol); sit != ait->second.end()) held = sit->second;
     }
     Shares& res = reserved_[account][symbol];
-    if (qty <= 0 || held - res < qty) return false;
+    const Shares resulting = held - res - qty;
+
+    if (resulting >= 0) {
+        res += qty;
+        return ReserveOutcome::Ok;
+    }
+
+    // This sell would open or increase a short.
+    if (prices == nullptr || cfg == nullptr) return ReserveOutcome::ShortingDisabled;
+
+    const Cents equity = equity_locked(account, *prices);
+
+    // Every symbol this account holds a position OR a reservation in (union of
+    // both maps' keys, same reasoning as aggregate_prospective_short_excluding_locked:
+    // an in-flight short-opening reservation may have no positions_ entry yet).
+    std::unordered_set<Symbol> symbols_to_check{symbol};
+    if (auto ait = positions_.find(account); ait != positions_.end()) {
+        for (const auto& [sym, held_qty] : ait->second) {
+            (void)held_qty;
+            symbols_to_check.insert(sym);
+        }
+    }
+    if (auto rit = reserved_.find(account); rit != reserved_.end()) {
+        for (const auto& [sym, reserved_qty] : rit->second) {
+            (void)reserved_qty;
+            symbols_to_check.insert(sym);
+        }
+    }
+
+    Cents prospective_short_liability = 0;
+    for (const auto& sym : symbols_to_check) {
+        Shares netted;
+        if (sym == symbol) {
+            netted = resulting;
+        } else {
+            Shares held_other = 0;
+            if (auto ait = positions_.find(account); ait != positions_.end()) {
+                if (auto sit = ait->second.find(sym); sit != ait->second.end()) held_other = sit->second;
+            }
+            Shares res_other = 0;
+            if (auto rit = reserved_.find(account); rit != reserved_.end()) {
+                if (auto rsit = rit->second.find(sym); rsit != rit->second.end()) res_other = rsit->second;
+            }
+            netted = held_other - res_other;
+        }
+        if (netted < 0) prospective_short_liability += notional_cents(prices->last_price(sym), -netted);
+    }
+
+    const auto required_equity = static_cast<double>(prospective_short_liability) * (1.0 + cfg->initial_buffer);
+    if (static_cast<double>(equity) < required_equity) return ReserveOutcome::InsufficientMargin;
+
+    const Shares other_accounts_short = aggregate_prospective_short_excluding_locked(symbol, account);
+    const Shares this_account_short = -resulting;
+    const auto prospective_aggregate_short = static_cast<double>(other_accounts_short + this_account_short);
+    Shares symbol_issued = 0;
+    if (auto iit = issuance_.find(symbol); iit != issuance_.end()) symbol_issued = iit->second;
+    const auto cap_limit = static_cast<double>(symbol_issued) * cfg->short_interest_cap_fraction;
+    if (prospective_aggregate_short > cap_limit) return ReserveOutcome::ShortInterestCapExceeded;
+
     res += qty;
-    return true;
+    return ReserveOutcome::Ok;
+}
+
+Shares CustodyLedger::short_interest(const Symbol& symbol) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    Shares total = 0;
+    for (const auto& [account, by_symbol] : positions_) {
+        auto sit = by_symbol.find(symbol);
+        if (sit != by_symbol.end() && sit->second < 0) total += -sit->second;
+    }
+    return total;
 }
 
 void CustodyLedger::release_reservation(AccountId account, const Symbol& symbol, Shares qty) {

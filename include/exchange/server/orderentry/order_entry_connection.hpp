@@ -69,20 +69,26 @@ public:
 
 private:
     // Per-order state the gateway privately tracks (all strand-local, no lock):
-    // the symbol+side it was submitted with (to build an AccountFill on delivery)
-    // and how many shares are still reserved for it (a sell that hasn't fully
-    // filled/cancelled). Buys reserve nothing.
+    // the symbol+side it was submitted with (to build an AccountFill on delivery),
+    // how many shares are still reserved for it (a sell that hasn't fully
+    // filled/cancelled -- buys reserve nothing), and which account its fills
+    // are attributed to. target_account equals the submitting session's own
+    // account_id_ for every ordinary order; it differs only for an order the
+    // LIQUIDATOR_ACCOUNT session submitted on_behalf_of a breached account --
+    // that account, not the liquidator, owns the resulting fill.
     struct OrderMeta {
         custody::Symbol symbol;
         exchange::Side side;
         custody::Shares reserved_remaining;
+        custody::AccountId target_account;
     };
 
     void do_read();
     void handle_message(std::string frame);
     // Brokerage message handlers (no-op / not-authenticated when brokerage_ is
     // null or the session is unauthenticated, as appropriate).
-    void handle_new_order(const protocol::NewOrderMessage& m, const std::optional<std::string>& tag);
+    void handle_new_order(const protocol::NewOrderMessage& m, const std::optional<std::string>& tag,
+                          const std::optional<custody::AccountId>& on_behalf_of);
     void handle_cancel(const protocol::CancelMessage& m, const std::optional<std::string>& tag);
     void handle_signup(const SignupRequest& m);
     void handle_authenticate(const AuthenticateRequest& m);

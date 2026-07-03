@@ -48,7 +48,7 @@ std::string fnv1a_hex(const std::string& s) {
 }  // namespace
 
 AccountRegistry::AccountRegistry(PersistentStore& store, CustodyLedger& ledger, Cents starting_cash)
-    : store_(store), ledger_(ledger), starting_cash_(starting_cash), next_id_(HOUSE_ACCOUNT) {
+    : store_(store), ledger_(ledger), starting_cash_(starting_cash), next_id_(LIQUIDATOR_ACCOUNT) {
     for (auto& stored : store_.load_accounts()) {
         next_id_ = std::max(next_id_, stored.account.id);
         accounts_.emplace(stored.account.id, std::move(stored));

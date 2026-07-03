@@ -58,3 +58,19 @@ TEST_CASE("03 load_static_season parses fixtures and results by gameweek", "[con
 TEST_CASE("04 a missing config file throws rather than crashing", "[config-loader]") {
     REQUIRE_THROWS(load_clubs("/no/such/path/clubs.json"));
 }
+
+TEST_CASE("05 load_margin_config applies defaults for missing keys", "[config-loader]") {
+    auto path = write_temp(R"({"initial_buffer":0.75,"maintenance_ratio":0.25,"liquidation_bound_ticks":80})");
+    auto m = load_margin_config(path);
+    REQUIRE(m.initial_buffer == 0.75);
+    REQUIRE(m.maintenance_ratio == 0.25);
+    REQUIRE(m.liquidation_bound_ticks == 80);
+    REQUIRE(m.short_interest_cap_fraction == MarginConfig{}.short_interest_cap_fraction);
+    REQUIRE(m.grace_window_s == MarginConfig{}.grace_window_s);
+    REQUIRE(m.liquidation_chunk_fraction == MarginConfig{}.liquidation_chunk_fraction);
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("06 load_margin_config on a missing file throws", "[config-loader]") {
+    REQUIRE_THROWS(load_margin_config("/no/such/path/margin.json"));
+}

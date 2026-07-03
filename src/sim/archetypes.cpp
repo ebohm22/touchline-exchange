@@ -71,12 +71,16 @@ Decision FundamentalistPolicy::decide(const TickContext& ctx,
         const exchange::Qty wanted = std::max<exchange::Qty>(1, scaled);
 
         if (divergence > 0) {
+            // Buying back a short counts as "covering" -- the skeptic archetype
+            // refuses this for its skeptic clubs (a permanent, one-sided short
+            // view), mirroring the biased fan's refusal to sell.
+            if (account.position(obs.symbol) < 0 && !may_cover(obs.symbol)) continue;
             const exchange::Qty qty = affordable_qty(account, obs.fair_value, wanted);
             if (qty > 0) {
                 decision.orders.push_back(OrderIntent{obs.symbol, exchange::Side::Buy, obs.fair_value, qty});
             }
         } else if (may_sell(obs.symbol)) {
-            const exchange::Qty qty = std::min<exchange::Qty>(wanted, account.sellable(obs.symbol));
+            const exchange::Qty qty = std::min<exchange::Qty>(wanted, account.sellable_or_shortable(obs.symbol));
             if (qty > 0) {
                 decision.orders.push_back(OrderIntent{obs.symbol, exchange::Side::Sell, obs.fair_value, qty});
             }
@@ -101,6 +105,9 @@ Decision MomentumPolicy::decide(const TickContext& ctx, const std::vector<Market
             if (qty > 0) decision.orders.push_back(OrderIntent{obs.symbol, exchange::Side::Buy, price, qty});
         } else if (obs.recent_return <= -params_.enter_return) {
             // Falling tape: get out fast, hitting bids slightly below the last print.
+            // (Momentum stays long-only-or-flat; shorting extends to the
+            // fundamentalist, contrarian, and the new skeptic archetype
+            // specifically, not to every archetype.)
             const exchange::Qty qty = std::min<exchange::Qty>(params_.order_qty, account.sellable(obs.symbol));
             if (qty > 0) {
                 decision.orders.push_back(
@@ -128,8 +135,9 @@ Decision ContrarianPolicy::decide(const TickContext& ctx, const std::vector<Mark
                 decision.orders.push_back(OrderIntent{obs.symbol, exchange::Side::Buy, obs.last_trade, qty});
             }
         } else if (obs.recent_return >= params_.fade_return) {
-            // Big rally: sell into the strength.
-            const exchange::Qty qty = std::min<exchange::Qty>(params_.order_qty, account.sellable(obs.symbol));
+            // Big rally: sell into the strength, real conviction now real shorting.
+            const exchange::Qty qty =
+                std::min<exchange::Qty>(params_.order_qty, account.sellable_or_shortable(obs.symbol));
             if (qty > 0) {
                 decision.orders.push_back(
                     OrderIntent{obs.symbol, exchange::Side::Sell, obs.last_trade, qty});
@@ -269,8 +277,8 @@ FundamentalistParams random_fundamentalist(std::mt19937_64& rng) {
 std::vector<BotSpec> make_bot_fleet(std::size_t count, const std::vector<custody::ClubConfig>& clubs,
                                     const SeedTree& seeds,
                                     const std::optional<std::string>& only_archetype) {
-    static const std::vector<std::string> kCycle = {"fundamentalist", "noise",      "momentum",
-                                                    "contrarian",     "biased_fan", "fixture_aware"};
+    static const std::vector<std::string> kCycle = {"fundamentalist", "noise",       "momentum",   "contrarian",
+                                                    "biased_fan",     "fixture_aware", "skeptic"};
     std::vector<BotSpec> fleet;
     std::map<std::string, int> counters;
 
@@ -333,13 +341,29 @@ std::vector<BotSpec> make_bot_fleet(std::size_t count, const std::vector<custody
             FundamentalistParams p = random_fundamentalist(rng);
             p.conviction = uniform(rng, 0.025, 0.05);  // fans act on thinner edges
             spec.policy = std::make_unique<BiasedFanPolicy>(p, std::move(fan_clubs));
-        } else {  // fixture_aware
+        } else if (archetype == "fixture_aware") {
             FixtureAwareParams p;
             p.window_s = uniform_i(rng, 2, 4) * 24 * 3600;
             p.edge_threshold_elo = uniform(rng, 50.0, 100.0);
             p.order_qty = uniform_i(rng, 10, 18);
             p.aggression = uniform(rng, 0.005, 0.015);
             spec.policy = std::make_unique<FixtureAwarePolicy>(p);
+        } else {  // skeptic
+            // Mirror of biased_fan: one or two skeptic clubs, permanently
+            // undervalued (negative bias, evidence never fixes it) with a
+            // never-cover-the-short policy rule.
+            std::set<custody::Symbol> skeptic_clubs;
+            const auto n_skeptic = static_cast<std::size_t>(uniform_i(rng, 1, 2));
+            while (skeptic_clubs.size() < std::min(n_skeptic, clubs.size())) {
+                skeptic_clubs.insert(clubs[static_cast<std::size_t>(
+                                              uniform_i(rng, 0, static_cast<std::int64_t>(clubs.size()) - 1))]
+                                        .symbol);
+            }
+            for (const auto& club : skeptic_clubs) spec.belief.bias[club] = -uniform(rng, 100.0, 220.0);
+            spec.valuation.market_anchor = uniform(rng, 0.15, 0.35);
+            FundamentalistParams p = random_fundamentalist(rng);
+            p.conviction = uniform(rng, 0.025, 0.05);  // skeptics act on thinner edges, like fans
+            spec.policy = std::make_unique<SkepticPolicy>(p, std::move(skeptic_clubs));
         }
         fleet.push_back(std::move(spec));
     }

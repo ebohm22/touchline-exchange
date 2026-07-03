@@ -95,6 +95,18 @@ TEST_CASE("09 a fill payload serializes with the same core fields as the TCP pro
     REQUIRE(line.find(R"("qty":5)") != std::string::npos);
 }
 
+TEST_CASE("11 a new_order carries on_behalf_of through when present", "[gateway-codec]") {
+    auto result = parse_gateway_request(
+        R"({"type":"new_order","symbol":"ALPHA","side":"buy","order_type":"limit","price":10000,"qty":5,"on_behalf_of":7})");
+    REQUIRE(std::get<GatewayRequest>(result).on_behalf_of == custody::AccountId{7});
+}
+
+TEST_CASE("12 a new_order without on_behalf_of parses with no value", "[gateway-codec]") {
+    auto result = parse_gateway_request(
+        R"({"type":"new_order","symbol":"ALPHA","side":"buy","order_type":"limit","price":10000,"qty":5})");
+    REQUIRE_FALSE(std::get<GatewayRequest>(result).on_behalf_of.has_value());
+}
+
 TEST_CASE("10 a reject payload serializes with its reason", "[gateway-codec]") {
     auto line = serialize_gateway_message(
         protocol::ServerMessage{protocol::RejectPayload{"unknown_symbol"}}, "form-9");

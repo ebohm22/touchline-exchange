@@ -47,6 +47,14 @@ struct AccountView {
     std::vector<OpenOrder> open_orders;  // ascending order id
     std::map<custody::Symbol, custody::Shares> positions;
     std::map<custody::Symbol, custody::Shares> open_sell_qty;
+    // How many MORE shares beyond current holdings this account
+    // could short right now without immediately breaching initial margin
+    // (the shell computes this each turn via custody::max_additional_short,
+    // mirroring the gateway's own check so a bot doesn't spam rejects).
+    // Absent/zero for any symbol reproduces never-short
+    // behavior exactly -- this field being empty is the default, not a
+    // special case.
+    std::map<custody::Symbol, custody::Shares> max_additional_short;
 
     custody::Cents spendable() const { return cash - buy_exposure; }
 
@@ -60,6 +68,15 @@ struct AccountView {
     custody::Shares sellable(const custody::Symbol& symbol) const {
         auto it = open_sell_qty.find(symbol);
         return position(symbol) - (it == open_sell_qty.end() ? 0 : it->second);
+    }
+
+    // sellable() plus how much further short this account could go -- the
+    // sell-size ceiling. Reduces to sellable() when
+    // max_additional_short has no entry for symbol (the default), so any
+    // caller/test that never shorts is unaffected.
+    custody::Shares sellable_or_shortable(const custody::Symbol& symbol) const {
+        auto it = max_additional_short.find(symbol);
+        return sellable(symbol) + (it == max_additional_short.end() ? 0 : it->second);
     }
 };
 

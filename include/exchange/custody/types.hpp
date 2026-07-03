@@ -28,6 +28,13 @@ inline constexpr AccountId NO_ACCOUNT = 0;
 // initial issued inventory and is the counterparty to every IPO purchase. It is
 // deliberately NOT a broker (excluded from the registry and the leaderboard).
 inline constexpr AccountId HOUSE_ACCOUNT = 1;
+// The single privileged actor allowed to submit orders "on behalf
+// of" a breached account for forced liquidation (see the gateway's
+// on_behalf_of handling). Reserved and well-known like HOUSE_ACCOUNT -- not a
+// broker, excluded from the registry's normal signup counter and the
+// leaderboard, and never itself the counterparty of a trade (every fill it
+// causes is attributed to the account it is liquidating, never to itself).
+inline constexpr AccountId LIQUIDATOR_ACCOUNT = 2;
 
 // Identity of a broker. Current cash lives in the CustodyLedger, not here;
 // starting_cash is recorded for audit / the welcome message.

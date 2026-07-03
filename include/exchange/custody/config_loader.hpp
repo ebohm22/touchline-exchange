@@ -15,5 +15,6 @@ namespace exchange::custody {
 std::vector<ClubConfig> load_clubs(const std::string& path);
 DividendFormula load_dividend_formula(const std::string& path);
 StaticSeasonProvider load_static_season(const std::string& path);
+MarginConfig load_margin_config(const std::string& path);
 
 }  // namespace exchange::custody

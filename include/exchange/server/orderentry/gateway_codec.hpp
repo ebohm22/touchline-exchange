@@ -48,10 +48,16 @@ using GatewayClientMessage =
     std::variant<protocol::NewOrderMessage, protocol::CancelMessage, SignupRequest, AuthenticateRequest,
                  GetPortfolioRequest, GetLeaderboardRequest, IntegrityCheckRequest>;
 
-// A parsed client request plus the optional correlation tag that accompanied it.
+// A parsed client request plus the optional correlation tag that accompanied
+// it, and the optional account a new_order is submitted on behalf
+// of. on_behalf_of is parsed the same way client_tag is -- universally, not
+// just for new_order -- but is only ever honored by the connection when the
+// session authenticated as LIQUIDATOR_ACCOUNT; any other session supplying it
+// is rejected outright (defense in depth, not just client trust).
 struct GatewayRequest {
     GatewayClientMessage message;
     std::optional<std::string> client_tag;
+    std::optional<custody::AccountId> on_behalf_of;
 };
 
 using GatewayParseResult = std::variant<GatewayRequest, protocol::ParseError>;

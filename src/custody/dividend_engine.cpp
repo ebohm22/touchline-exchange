@@ -5,8 +5,9 @@
 
 namespace exchange::custody {
 
-DividendEngine::DividendEngine(CustodyLedger& ledger, PersistentStore& store, DividendFormula formula)
-    : ledger_(ledger), store_(store), formula_(std::move(formula)) {
+DividendEngine::DividendEngine(CustodyLedger& ledger, PersistentStore& store, DividendFormula formula,
+                               MarginEngine* margin_engine)
+    : ledger_(ledger), store_(store), formula_(std::move(formula)), margin_engine_(margin_engine) {
     // Reload prior snapshots + paid gameweeks so lock/payout stay idempotent and
     // record-date holdings survive a restart.
     snapshots_ = store_.load_snapshots();
@@ -61,16 +62,31 @@ void DividendEngine::pay(std::uint32_t gameweek, const std::vector<Fixture>& gam
         dps_by_symbol[f.away] = dividend_per_share(r.away_goals, r.home_goals);
     }
 
+    // Accounts locked short in some symbol this gameweek -- collected so their
+    // margin can be re-checked once every debit has landed (2.5: a dividend
+    // debit can itself push an account into breach).
+    std::vector<AccountId> shorted_accounts;
+
     for (const auto& row : snapshots_) {
         if (row.gameweek != gameweek) continue;
         auto it = dps_by_symbol.find(row.symbol);
         const Cents dps = it == dps_by_symbol.end() ? 0 : it->second;
+        // notional_cents(dps, row.qty) is already negative for a short (locked
+        // qty < 0) since dps is never negative -- credit_cash applies it
+        // unconditionally, so a short PAYS the dividend rather than receiving
+        // it -- pay-in-lieu is mandatory, not optional, or shorting across
+        // a dividend event would be systematically free money.
         const Cents credit = notional_cents(static_cast<exchange::Price>(dps), row.qty);
-        if (credit > 0) ledger_.credit_cash(row.account, credit);
+        if (credit != 0) ledger_.credit_cash(row.account, credit);
+        if (row.qty < 0) shorted_accounts.push_back(row.account);
     }
 
     paid_gw_.insert(gameweek);
     store_.mark_gameweek_paid(gameweek);
+
+    if (margin_engine_ != nullptr && !shorted_accounts.empty()) {
+        margin_engine_->on_dividend_paid(gameweek, shorted_accounts);
+    }
 }
 
 bool DividendEngine::is_snapshotted(std::uint32_t gameweek) const {

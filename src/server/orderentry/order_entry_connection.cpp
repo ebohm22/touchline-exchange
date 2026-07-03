@@ -86,11 +86,12 @@ void OrderEntryWsConnection::handle_message(std::string frame) {
 
     auto request = std::get<GatewayRequest>(parsed);
     const auto& tag = request.client_tag;
+    const auto& on_behalf_of = request.on_behalf_of;
     std::visit(
-        [this, &tag](auto&& m) {
+        [this, &tag, &on_behalf_of](auto&& m) {
             using T = std::decay_t<decltype(m)>;
             if constexpr (std::is_same_v<T, protocol::NewOrderMessage>) {
-                handle_new_order(m, tag);
+                handle_new_order(m, tag, on_behalf_of);
             } else if constexpr (std::is_same_v<T, protocol::CancelMessage>) {
                 handle_cancel(m, tag);
             } else if constexpr (std::is_same_v<T, SignupRequest>) {
@@ -109,7 +110,8 @@ void OrderEntryWsConnection::handle_message(std::string frame) {
 }
 
 void OrderEntryWsConnection::handle_new_order(const protocol::NewOrderMessage& m,
-                                              const std::optional<std::string>& tag) {
+                                              const std::optional<std::string>& tag,
+                                              const std::optional<custody::AccountId>& on_behalf_of) {
     if (brokerage_enabled() && !authenticated()) {
         enqueue(reject("not_authenticated", tag));
         return;
@@ -118,15 +120,40 @@ void OrderEntryWsConnection::handle_new_order(const protocol::NewOrderMessage& m
         enqueue(reject("market_frozen", tag));
         return;
     }
+    // on_behalf_of is honored ONLY for the reserved LIQUIDATOR_ACCOUNT
+    // session -- any other session supplying it is rejected outright, before
+    // ever touching the ledger or the router (defense in depth, not just
+    // client trust).
+    if (on_behalf_of.has_value() && account_id_ != custody::LIQUIDATOR_ACCOUNT) {
+        enqueue(reject("unauthorized_on_behalf_of", tag));
+        return;
+    }
+    const custody::AccountId target_account = on_behalf_of.value_or(account_id_);
+    if (brokerage_enabled() && brokerage_->margin_engine != nullptr &&
+        brokerage_->margin_engine->is_insolvent(target_account)) {
+        enqueue(reject("account_insolvent", tag));
+        return;
+    }
 
-    const bool is_short_checkable = brokerage_enabled() && brokerage_->ledger != nullptr &&
-                                    m.side == exchange::Side::Sell && m.qty > 0;
+    const bool is_reservation_checkable = brokerage_enabled() && brokerage_->ledger != nullptr &&
+                                          m.side == exchange::Side::Sell && m.qty > 0;
     // Atomically check-and-reserve shares for a sell (closes the check-then-fill
-    // race between concurrent sells of one account). A short sell is rejected
-    // here, before the order ever reaches the engine (constraint 4.1).
-    if (is_short_checkable) {
-        if (!brokerage_->ledger->try_reserve_shares(account_id_, m.symbol, static_cast<custody::Shares>(m.qty))) {
-            enqueue(reject("insufficient_shares", tag));
+    // race between concurrent sells of one account). A sell within the held
+    // position always passes; a sell beyond it opens/increases a short, gated
+    // by margin_config's initial-margin and short-interest-cap checks (Phase
+    // 10) -- or rejected outright if no margin_config is configured.
+    if (is_reservation_checkable) {
+        const auto outcome = brokerage_->ledger->try_reserve_sell(
+            target_account, m.symbol, static_cast<custody::Shares>(m.qty), brokerage_->prices,
+            brokerage_->margin_config);
+        if (outcome != custody::ReserveOutcome::Ok) {
+            const char* reason = "insufficient_shares";
+            if (outcome == custody::ReserveOutcome::InsufficientMargin) {
+                reason = "insufficient_margin";
+            } else if (outcome == custody::ReserveOutcome::ShortInterestCapExceeded) {
+                reason = "short_interest_cap_exceeded";
+            }
+            enqueue(reject(reason, tag));
             return;
         }
     }
@@ -134,8 +161,8 @@ void OrderEntryWsConnection::handle_new_order(const protocol::NewOrderMessage& m
     exchange::OrderRequest req{m.side, m.order_type, m.price, m.qty};
     auto [result, id] = router_.route_new_order(m.symbol, req, session_id_);
     if (result == RouteResult::UnknownSymbol) {
-        if (is_short_checkable) {
-            brokerage_->ledger->release_reservation(account_id_, m.symbol, static_cast<custody::Shares>(m.qty));
+        if (is_reservation_checkable) {
+            brokerage_->ledger->release_reservation(target_account, m.symbol, static_cast<custody::Shares>(m.qty));
         }
         enqueue(reject("unknown_symbol", tag));
         return;
@@ -143,8 +170,8 @@ void OrderEntryWsConnection::handle_new_order(const protocol::NewOrderMessage& m
 
     if (tag.has_value()) tag_by_order_id_[id] = *tag;
     if (brokerage_enabled()) {
-        const custody::Shares reserved = is_short_checkable ? static_cast<custody::Shares>(m.qty) : 0;
-        order_meta_[id] = OrderMeta{m.symbol, m.side, reserved};
+        const custody::Shares reserved = is_reservation_checkable ? static_cast<custody::Shares>(m.qty) : 0;
+        order_meta_[id] = OrderMeta{m.symbol, m.side, reserved, target_account};
     }
 }
 
@@ -161,7 +188,8 @@ void OrderEntryWsConnection::handle_cancel(const protocol::CancelMessage& m,
         auto it = order_meta_.find(m.order_id);
         if (it != order_meta_.end() && it->second.side == exchange::Side::Sell &&
             it->second.reserved_remaining > 0) {
-            brokerage_->ledger->release_reservation(account_id_, it->second.symbol, it->second.reserved_remaining);
+            brokerage_->ledger->release_reservation(it->second.target_account, it->second.symbol,
+                                                     it->second.reserved_remaining);
             it->second.reserved_remaining = 0;
         }
     }
@@ -179,11 +207,24 @@ void OrderEntryWsConnection::handle_signup(const SignupRequest& m) {
 }
 
 void OrderEntryWsConnection::handle_authenticate(const AuthenticateRequest& m) {
-    if (!brokerage_enabled() || brokerage_->registry == nullptr) {
+    if (!brokerage_enabled()) {
         enqueue(reject("auth_unavailable", std::nullopt));
         return;
     }
-    if (!brokerage_->registry->authenticate(m.account_id, m.token)) {
+    // The reserved liquidator identity authenticates against its own
+    // out-of-band token, never through AccountRegistry -- it isn't a broker
+    // (a genuine gateway client, but a privileged reserved actor, not a
+    // signed-up account).
+    if (m.account_id == custody::LIQUIDATOR_ACCOUNT) {
+        if (brokerage_->liquidator_token == nullptr || m.token != *brokerage_->liquidator_token) {
+            enqueue(reject("authentication_failed", std::nullopt));
+            return;
+        }
+        account_id_ = custody::LIQUIDATOR_ACCOUNT;
+        enqueue(serialize_welcome(custody::LIQUIDATOR_ACCOUNT, "liquidator", 0, std::nullopt));
+        return;
+    }
+    if (brokerage_->registry == nullptr || !brokerage_->registry->authenticate(m.account_id, m.token)) {
         enqueue(reject("authentication_failed", std::nullopt));
         return;
     }
@@ -244,16 +285,21 @@ void OrderEntryWsConnection::deliver(OutboundEvent event) {
                 enqueue(serialize_gateway_message(protocol::AckPayload{e.order_id}, lookup_tag(e.order_id)));
             } else if constexpr (std::is_same_v<T, OutboundFill>) {
                 bool attributed = false;
+                custody::AccountId target = custody::NO_ACCOUNT;
                 if (brokerage_ != nullptr && brokerage_->ledger != nullptr && authenticated()) {
                     auto it = order_meta_.find(e.order_id);
                     if (it != order_meta_.end()) {
-                        attribute_fill(*brokerage_->ledger, account_id_, it->second.symbol, it->second.side, e);
+                        target = it->second.target_account;
+                        attribute_fill(*brokerage_->ledger, target, it->second.symbol, it->second.side, e);
+                        if (brokerage_->margin_engine != nullptr) {
+                            brokerage_->margin_engine->on_position_changed(target, it->second.symbol);
+                        }
                         if (it->second.side == exchange::Side::Sell) {
                             const custody::Shares rel =
                                 std::min<custody::Shares>(it->second.reserved_remaining,
                                                           static_cast<custody::Shares>(e.qty));
                             if (rel > 0) {
-                                brokerage_->ledger->release_reservation(account_id_, it->second.symbol, rel);
+                                brokerage_->ledger->release_reservation(target, it->second.symbol, rel);
                                 it->second.reserved_remaining -= rel;
                             }
                         }
@@ -262,14 +308,19 @@ void OrderEntryWsConnection::deliver(OutboundEvent event) {
                 }
                 enqueue(serialize_gateway_message(
                     protocol::FillPayload{e.order_id, e.counterparty_id, e.price, e.qty}, lookup_tag(e.order_id)));
-                if (attributed) push_portfolio();
+                // Push the FRESH portfolio only to the account the fill actually
+                // belongs to -- for an ordinary order that's always this
+                // connection's own account, but a liquidator's on-behalf-of fill
+                // belongs to the target account, not the liquidator's session,
+                // so there is nothing meaningful to push here.
+                if (attributed && target == account_id_) push_portfolio();
             } else {  // OutboundReject
                 if (brokerage_ != nullptr && brokerage_->ledger != nullptr && authenticated() &&
                     e.order_id != exchange::NO_ORDER_ID) {
                     auto it = order_meta_.find(e.order_id);
                     if (it != order_meta_.end() && it->second.side == exchange::Side::Sell &&
                         it->second.reserved_remaining > 0) {
-                        brokerage_->ledger->release_reservation(account_id_, it->second.symbol,
+                        brokerage_->ledger->release_reservation(it->second.target_account, it->second.symbol,
                                                                 it->second.reserved_remaining);
                         it->second.reserved_remaining = 0;
                     }

@@ -16,6 +16,7 @@
 
 #include "exchange/custody/account_registry.hpp"
 #include "exchange/custody/custody_ledger.hpp"
+#include "exchange/custody/margin_engine.hpp"
 #include "exchange/custody/persistent_store.hpp"
 #include "exchange/custody/price_oracle.hpp"
 #include "exchange/server/marketdata/market_data_publisher.hpp"
@@ -109,6 +110,8 @@ struct Harness {
     custody::CustodyLedger ledger{store};
     custody::AccountRegistry registry{store, ledger, kStart};
     MapOracle oracle;
+    custody::MarginEngine margin_engine{ledger, oracle, custody::MarginConfig{}};
+    std::string liquidator_token{"liquidator-secret"};
     OrderRouter router{SymbolRegistry{{"ALPHA"}}, sink, market_data};
     BrokerageContext ctx{&registry, &ledger, &oracle, nullptr};
 };
@@ -216,6 +219,120 @@ TEST_CASE("04 a browser buy is attributed to cash and position, and integrity ho
     REQUIRE(report["type"] == "integrity_report");
     REQUIRE(report["balanced"] == true);
     REQUIRE(report["issued"] == 100);
+
+    h.router.shutdown_all();
+}
+
+TEST_CASE("06 a non-liquidator session using on_behalf_of is rejected outright", "[gateway-brokerage]") {
+    Harness h;
+    h.ctx.liquidator_token = &h.liquidator_token;
+    std::atomic<SessionId> counter{0};
+    RunningServer server(h.router, h.sink, counter, &h.ctx);
+
+    boost::asio::io_context io;
+    TestWsClient client(io, server.port());
+    client.send(json{{"type", "signup"}, {"broker_name", "alice"}}.dump());
+    (void)client.read();  // welcome
+
+    client.send(json{{"type", "new_order"},
+                     {"symbol", "ALPHA"},
+                     {"side", "buy"},
+                     {"order_type", "limit"},
+                     {"price", 100},
+                     {"qty", 1},
+                     {"on_behalf_of", 999}}
+                    .dump());
+    json reply = client.read();
+
+    REQUIRE(reply["type"] == "reject");
+    REQUIRE(reply["reason"] == "unauthorized_on_behalf_of");
+
+    h.router.shutdown_all();
+}
+
+TEST_CASE("07 the liquidator authenticates with its reserved token and attributes fills "
+          "to the target account, never itself",
+          "[gateway-brokerage]") {
+    Harness h;
+    h.ctx.liquidator_token = &h.liquidator_token;
+    h.oracle.set("ALPHA", 100);
+    std::atomic<SessionId> counter{0};
+    RunningServer server(h.router, h.sink, counter, &h.ctx);
+
+    boost::asio::io_context io_a;
+    TestWsClient alice(io_a, server.port());
+    alice.send(json{{"type", "signup"}, {"broker_name", "alice"}}.dump());
+    auto alice_id = alice.read()["account_id"].get<custody::AccountId>();
+
+    // A resting house sell for the liquidator's buy to cross.
+    h.ledger.issue_shares(custody::HOUSE_ACCOUNT, "ALPHA", 100);
+    auto [res, house_order_id] =
+        h.router.route_new_order("ALPHA", OrderRequest{Side::Sell, OrderType::Limit, 100, 10}, /*house session*/ 999);
+    REQUIRE(res == RouteResult::Routed);
+    (void)house_order_id;
+
+    boost::asio::io_context io_l;
+    TestWsClient liquidator(io_l, server.port());
+    liquidator.send(
+        json{{"type", "authenticate"}, {"account_id", custody::LIQUIDATOR_ACCOUNT}, {"token", h.liquidator_token}}
+            .dump());
+    json welcome = liquidator.read();
+    REQUIRE(welcome["type"] == "welcome");
+    REQUIRE(welcome["account_id"] == custody::LIQUIDATOR_ACCOUNT);
+
+    liquidator.send(json{{"type", "new_order"},
+                         {"symbol", "ALPHA"},
+                         {"side", "buy"},
+                         {"order_type", "limit"},
+                         {"price", 100},
+                         {"qty", 10},
+                         {"on_behalf_of", alice_id}}
+                        .dump());
+    REQUIRE(liquidator.read()["type"] == "ack");
+    REQUIRE(liquidator.read()["type"] == "fill");
+
+    REQUIRE(wait_until([&] { return h.ledger.position(alice_id, "ALPHA") == 10; }));
+    REQUIRE(h.ledger.position(custody::LIQUIDATOR_ACCOUNT, "ALPHA") == 0);  // never itself
+    REQUIRE(h.ledger.cash(custody::LIQUIDATOR_ACCOUNT) == 0);
+
+    h.router.shutdown_all();
+}
+
+TEST_CASE("08 authenticating as the liquidator with the wrong token fails", "[gateway-brokerage]") {
+    Harness h;
+    h.ctx.liquidator_token = &h.liquidator_token;
+    std::atomic<SessionId> counter{0};
+    RunningServer server(h.router, h.sink, counter, &h.ctx);
+
+    boost::asio::io_context io;
+    TestWsClient client(io, server.port());
+    client.send(
+        json{{"type", "authenticate"}, {"account_id", custody::LIQUIDATOR_ACCOUNT}, {"token", "wrong"}}.dump());
+    json reply = client.read();
+
+    REQUIRE(reply["type"] == "reject");
+    REQUIRE(reply["reason"] == "authentication_failed");
+
+    h.router.shutdown_all();
+}
+
+TEST_CASE("09 an insolvent account's new orders are refused", "[gateway-brokerage]") {
+    Harness h;
+    h.ctx.margin_engine = &h.margin_engine;
+    std::atomic<SessionId> counter{0};
+    RunningServer server(h.router, h.sink, counter, &h.ctx);
+
+    boost::asio::io_context io;
+    TestWsClient client(io, server.port());
+    client.send(json{{"type", "signup"}, {"broker_name", "alice"}}.dump());
+    auto alice_id = client.read()["account_id"].get<custody::AccountId>();
+    h.margin_engine.mark_insolvent(alice_id);
+
+    client.send(new_order("ALPHA", "buy", 100, 1));
+    json reply = client.read();
+
+    REQUIRE(reply["type"] == "reject");
+    REQUIRE(reply["reason"] == "account_insolvent");
 
     h.router.shutdown_all();
 }

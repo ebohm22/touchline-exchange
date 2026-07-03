@@ -6,12 +6,18 @@
 #include <unordered_set>
 #include <vector>
 
+#include "exchange/custody/config.hpp"
 #include "exchange/custody/persistent_store.hpp"
 #include "exchange/custody/price_oracle.hpp"
 #include "exchange/custody/types.hpp"
 #include "exchange/types.hpp"
 
 namespace exchange::custody {
+
+// Outcome of try_reserve_sell (see below). ShortingDisabled means no
+// PriceOracle/MarginConfig was supplied -- rejecting any sell beyond the held
+// position, unconditionally, same as when no margin system is configured.
+enum class ReserveOutcome { Ok, ShortingDisabled, InsufficientMargin, ShortInterestCapExceeded };
 
 // Result of the standing ledger-integrity check for one symbol:
 // the shares issued for a symbol must, at all times, equal the house's remaining
@@ -61,12 +67,31 @@ public:
     void credit_cash(AccountId account, Cents amount);
     void set_position_to_zero(AccountId account, const Symbol& symbol);
 
-    // --- reservations (short-sell prevention) ---
-    // Atomically check-and-reserve `qty` shares for a pending sell. Returns false
-    // (reserving nothing) if available = position - already-reserved < qty. This
-    // closes the check-then-fill race between concurrent sells of one account.
-    bool try_reserve_shares(AccountId account, const Symbol& symbol, Shares qty);
+    // --- reservations (short-sell gate) ---
+    // Atomically check-and-reserve `qty` shares for a pending sell, in one lock
+    // acquisition so the accept/reject decision is atomic with the reservation
+    // itself:
+    //   - if the resulting position (held - already-reserved - qty) is >= 0,
+    //     accept unconditionally (the plain long/flat-sell path).
+    //   - otherwise this opens or increases a short: if `prices`/`cfg` are null,
+    //     shorting is disabled entirely (ShortingDisabled, the same rejection as
+    //     when no margin system is configured); otherwise require the account's equity to
+    //     cover (1 + initial_buffer) x prospective total short liability
+    //     (InsufficientMargin if not), AND the resulting aggregate short
+    //     interest for `symbol` across all accounts to stay within
+    //     short_interest_cap_fraction x issued shares (ShortInterestCapExceeded
+    //     if not). Equity is computed under this same lock (deliberately not
+    //     released before valuing, unlike net_worth()) so the whole check is
+    //     atomic against concurrent reservations on any symbol.
+    ReserveOutcome try_reserve_sell(AccountId account, const Symbol& symbol, Shares qty,
+                                    const PriceOracle* prices, const MarginConfig* cfg);
     void release_reservation(AccountId account, const Symbol& symbol, Shares qty);
+
+    // Aggregate ACTUAL short interest for a symbol: Σ over accounts of
+    // max(0, -position). Reflects filled positions only, not in-flight
+    // reservations (those are accounted for separately, internally, by
+    // try_reserve_sell's own cap check).
+    Shares short_interest(const Symbol& symbol) const;
 
     // --- reads ---
     Cents  cash(AccountId account) const;
@@ -86,6 +111,18 @@ public:
     bool integrity_ok() const;
 
 private:
+    // Both require mutex_ already held. equity_locked: cash + Σ qty*last_price
+    // over every symbol the account holds (mirrors net_worth()'s formula, but
+    // computed WITHOUT releasing the lock first -- see try_reserve_sell's
+    // comment on why that's the deliberate departure here).
+    Cents equity_locked(AccountId account, const PriceOracle& prices) const;
+    // Aggregate prospective short interest for `symbol` across every account
+    // EXCEPT `excluding`, using each account's reservation-adjusted position
+    // (position - reserved), i.e. "if every outstanding reservation on this
+    // symbol fills, how short would it be" -- this is what the cap check must
+    // compare against to avoid a cross-account TOCTOU.
+    Shares aggregate_prospective_short_excluding_locked(const Symbol& symbol, AccountId excluding) const;
+
     // The globally-unique dedupe key for one applied fill. fill_seq is only unique
     // within a symbol's engine (each MatchingEngine has its own sequence), so the
     // symbol MUST be part of the key -- otherwise two symbols' first trades would

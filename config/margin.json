@@ -1,0 +1,8 @@
+{
+  "initial_buffer": 0.5,
+  "maintenance_ratio": 0.30,
+  "short_interest_cap_fraction": 0.40,
+  "grace_window_s": 0,
+  "liquidation_bound_ticks": 50,
+  "liquidation_chunk_fraction": 0.5
+}

@@ -23,8 +23,12 @@ GatewayParseResult parse_gateway_request(std::string_view frame) {
     if (j.contains("client_tag") && j["client_tag"].is_string()) {
         tag = j.at("client_tag").get<std::string>();
     }
+    std::optional<custody::AccountId> on_behalf_of;
+    if (j.contains("on_behalf_of") && j["on_behalf_of"].is_number_unsigned()) {
+        on_behalf_of = j.at("on_behalf_of").get<custody::AccountId>();
+    }
     auto with_tag = [&](GatewayClientMessage m) -> GatewayParseResult {
-        return GatewayRequest{std::move(m), tag};
+        return GatewayRequest{std::move(m), tag, on_behalf_of};
     };
 
     if (type == "new_order" || type == "cancel") {

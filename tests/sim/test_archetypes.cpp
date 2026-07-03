@@ -259,6 +259,65 @@ TEST_CASE("biased fan never sells the clubs it loves, sells others freely", "[si
     CHECK(policy.archetype() == "biased_fan");
 }
 
+TEST_CASE("fundamentalist opens a real short beyond its holdings when margin headroom permits",
+          "[sim][policy]") {
+    FundamentalistParams params;
+    params.conviction = 0.05;
+    params.max_order_qty = 20;
+    FundamentalistPolicy policy(params);
+    auto rng = rng_for_test();
+
+    AccountView account = rich_account();
+    account.max_additional_short["OVR"] = 5;  // holds 0, may go 5 further short
+
+    auto decision = policy.decide(tick(), {obs("OVR", 1'000, 900)}, account, rng);  // 10% over fair
+    REQUIRE(decision.orders.size() == 1);
+    CHECK(decision.orders[0].side == exchange::Side::Sell);
+    CHECK(decision.orders[0].qty <= 5);  // clamped to the margin headroom, not the whole wanted size
+
+    // With no headroom at all (the default), it can't act.
+    AccountView no_headroom = rich_account();
+    auto abstains = policy.decide(tick(), {obs("OVR", 1'000, 900)}, no_headroom, rng);
+    CHECK(abstains.orders.empty());
+}
+
+TEST_CASE("fundamentalist refuses to cover a short in a club its skeptic-clubs rule blocks",
+          "[sim][policy]") {
+    FundamentalistParams params;
+    params.conviction = 0.05;
+    SkepticPolicy policy(params, /*skeptic_clubs=*/{"SKP"});
+    auto rng = rng_for_test();
+
+    AccountView account = rich_account();
+    account.positions["SKP"] = -50;  // already short its skeptic club
+    account.positions["OTH"] = -50;  // short a club it isn't skeptical of
+
+    // Both trade far under this bot's fair value: a fundamentalist would cover
+    // (buy back) both; the skeptic covers only the club it isn't skeptical of.
+    auto decision = policy.decide(tick(), {obs("SKP", 800, 1'100), obs("OTH", 800, 1'100)}, account, rng);
+    REQUIRE(decision.orders.size() == 1);
+    CHECK(decision.orders[0].symbol == "OTH");
+    CHECK(decision.orders[0].side == exchange::Side::Buy);
+    CHECK(policy.archetype() == "skeptic");
+}
+
+TEST_CASE("contrarian sells into a rally beyond its holdings when margin headroom permits",
+          "[sim][policy]") {
+    ContrarianParams params;
+    params.fade_return = 0.04;
+    params.order_qty = 8;
+    ContrarianPolicy policy(params);
+    auto rng = rng_for_test();
+
+    AccountView account = rich_account();
+    account.max_additional_short["UP"] = 3;  // holds 0, may go 3 further short
+
+    auto decision = policy.decide(tick(), {obs("UP", 1'000, 0, +0.06)}, account, rng);  // big rally
+    REQUIRE(decision.orders.size() == 1);
+    CHECK(decision.orders[0].side == exchange::Side::Sell);
+    CHECK(decision.orders[0].qty <= 3);  // clamped to headroom, not the full order_qty of 8
+}
+
 TEST_CASE("fixture-aware bettor positions on a strong believed edge, then reverts", "[sim][policy]") {
     FixtureAwareParams params;
     params.window_s = 3 * 24 * 3600;
@@ -314,14 +373,14 @@ TEST_CASE("fleet builder cycles archetypes and randomizes per-bot parameters", "
     };
     SeedTree seeds(42);
 
-    auto fleet = make_bot_fleet(8, clubs, seeds);
-    REQUIRE(fleet.size() == 8);
+    auto fleet = make_bot_fleet(9, clubs, seeds);
+    REQUIRE(fleet.size() == 9);
 
-    // The first six cover every archetype once; the cycle then repeats.
+    // The first seven cover every archetype once; the cycle then repeats.
     std::set<std::string> archetypes;
-    for (std::size_t i = 0; i < 6; ++i) archetypes.insert(fleet[i].archetype);
-    CHECK(archetypes.size() == 6);
-    CHECK(fleet[6].archetype == fleet[0].archetype);
+    for (std::size_t i = 0; i < 7; ++i) archetypes.insert(fleet[i].archetype);
+    CHECK(archetypes.size() == 7);
+    CHECK(fleet[7].archetype == fleet[0].archetype);
 
     // Names are unique; specs carry the bot's own seed stream and a policy.
     std::set<std::string> names;
@@ -330,10 +389,10 @@ TEST_CASE("fleet builder cycles archetypes and randomizes per-bot parameters", "
         CHECK(spec.policy != nullptr);
         CHECK(spec.policy->archetype() == spec.archetype);
     }
-    CHECK(fleet[0].seed != fleet[6].seed);  // same archetype, different private stream
+    CHECK(fleet[0].seed != fleet[7].seed);  // same archetype, different private stream
 
     // Same master seed rebuilds the identical fleet (parameters included).
-    auto fleet_again = make_bot_fleet(8, clubs, seeds);
+    auto fleet_again = make_bot_fleet(9, clubs, seeds);
     for (std::size_t i = 0; i < fleet.size(); ++i) {
         CHECK(fleet[i].name == fleet_again[i].name);
         CHECK(fleet[i].seed == fleet_again[i].seed);
@@ -341,18 +400,25 @@ TEST_CASE("fleet builder cycles archetypes and randomizes per-bot parameters", "
         CHECK(fleet[i].valuation.optimism == fleet_again[i].valuation.optimism);
     }
 
-    // A biased fan exists and its belief carries a permanent club bias.
+    // A biased fan exists (positive bias) and a skeptic exists (negative
+    // bias, the mirror archetype) -- every other archetype carries no bias.
     bool found_fan = false;
+    bool found_skeptic = false;
     for (const auto& spec : fleet) {
         if (spec.archetype == "biased_fan") {
             found_fan = true;
             CHECK(!spec.belief.bias.empty());
             for (const auto& [club, bias] : spec.belief.bias) CHECK(bias >= 100.0);
+        } else if (spec.archetype == "skeptic") {
+            found_skeptic = true;
+            CHECK(!spec.belief.bias.empty());
+            for (const auto& [club, bias] : spec.belief.bias) CHECK(bias <= -100.0);
         } else {
             CHECK(spec.belief.bias.empty());
         }
     }
     CHECK(found_fan);
+    CHECK(found_skeptic);
 }
 
 TEST_CASE("fleet builder can produce a single-archetype fleet", "[sim][fleet]") {

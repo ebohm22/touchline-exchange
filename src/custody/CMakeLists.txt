@@ -9,6 +9,8 @@ add_library(custody
   account_registry.cpp
   listing_book.cpp
   dividend_engine.cpp
+  margin_engine.cpp
+  liquidation_executor.cpp
   config_loader.cpp
   sqlite_store.cpp)
 target_include_directories(custody PUBLIC ${CMAKE_SOURCE_DIR}/include)

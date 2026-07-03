@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "exchange/custody/config.hpp"
 #include "exchange/custody/custody_ledger.hpp"
 #include "exchange/custody/dividend_engine.hpp"
+#include "exchange/custody/margin_engine.hpp"
 #include "exchange/custody/persistent_store.hpp"
 #include "exchange/custody/season_provider.hpp"
 #include "exchange/server/exchange_server.hpp"
@@ -26,6 +28,12 @@ struct ApplicationConfig {
     std::vector<custody::ClubConfig> clubs;
     custody::ListingParams listing;
     custody::DividendFormula dividend_formula;
+    // nullopt (default) means no MarginEngine, shorting disabled at the
+    // gateway. When set, a MarginEngine
+    // is constructed over this Application's own ledger + live price cache and
+    // wired into the gateway, the dividend engine's post-payout re-check, and
+    // exposed via margin_engine() for the season harness's LiquidationExecutor.
+    std::optional<custody::MarginConfig> margin;
 };
 
 // The Phase 6 application: composes the whole brokerage stack -- durable store,
@@ -49,11 +57,20 @@ public:
 
     ExchangeServer& server() { return server_; }
     custody::CustodyLedger& ledger() { return ledger_; }
+    const custody::CustodyLedger& ledger() const { return ledger_; }
     custody::AccountRegistry& registry() { return registry_; }
     custody::DividendEngine& dividends() { return dividends_; }
     SeasonController& season_controller() { return season_; }
     Scheduler& scheduler() { return scheduler_; }
     LastTradeCache& price_cache() { return cache_; }
+    const LastTradeCache& price_cache() const { return cache_; }
+    // Null iff config.margin was nullopt (margin system not wired).
+    custody::MarginEngine* margin_engine() { return margin_engine_ ? &*margin_engine_ : nullptr; }
+    // The LIQUIDATOR_ACCOUNT session credential this Application
+    // generated at construction; empty iff margin is not wired. The season
+    // harness's LiquidationExecutor authenticates with this over the same
+    // gateway as any client -- never exposed to browsers/bots.
+    const std::string& liquidator_token() const { return liquidator_token_; }
 
 private:
     static std::unique_ptr<custody::PersistentStore> make_store(const std::string& db_path);
@@ -69,6 +86,14 @@ private:
     LastTradeCache cache_;
     HouseClient house_;
     custody::DividendEngine dividends_;
+    // Constructed in the constructor BODY (conditionally, when config.margin
+    // is set) rather than the init list: MarginEngine needs cache_ (the
+    // PriceOracle) to already exist, and dividends_ needs the resulting
+    // pointer wired via DividendEngine::set_margin_engine for the same
+    // ordering reason. Declaration position doesn't matter for either, since
+    // both wirings happen after every member is already constructed.
+    std::optional<custody::MarginEngine> margin_engine_;
+    std::string liquidator_token_;  // empty iff config.margin is nullopt
     Scheduler scheduler_;
 };
 

@@ -34,6 +34,8 @@ if(EXCHANGE_BUILD_SERVER)
     server/custody/test_attribution.cpp
     server/custody/test_listing_book.cpp
     server/custody/test_dividend_engine.cpp
+    server/custody/test_margin_engine.cpp
+    server/custody/test_liquidation_executor.cpp
     server/custody/test_config_loader.cpp
     sim/test_sim_foundations.cpp
     sim/test_synthetic_world.cpp
