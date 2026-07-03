@@ -161,3 +161,29 @@ TEST_CASE("apply consumes exactly what preview predicted", "[sim][shadow]") {
     CHECK(book.best_ask() == 1'010);
     CHECK(book.resting_qty(3) == 8);
 }
+
+TEST_CASE("best-of-book qty aggregates the touch level, like the public feed", "[sim][shadow]") {
+    ShadowBook book;
+    CHECK(book.best_bid_qty() == 0);  // empty sides report zero, matching best_bid()/best_ask()
+    CHECK(book.best_ask_qty() == 0);
+
+    book.rest(1, 0, Side::Buy, 990, 4);
+    book.rest(2, 1, Side::Buy, 990, 6);   // same level: aggregate
+    book.rest(3, 2, Side::Buy, 980, 50);  // worse level: never counted
+    book.rest(4, 0, Side::Sell, 1'000, 7);
+    CHECK(book.best_bid_qty() == 10);
+    CHECK(book.best_ask_qty() == 7);
+
+    // A partial fill against the touch reduces the aggregate in place.
+    book.apply(5, 3, Side::Sell, OrderType::Limit, 990, 3);
+    CHECK(book.best_bid_qty() == 7);
+
+    // Consuming the whole level moves the touch (and its aggregate) down.
+    book.apply(6, 3, Side::Sell, OrderType::Limit, 990, 7);
+    CHECK(book.best_bid() == 980);
+    CHECK(book.best_bid_qty() == 50);
+
+    // Cancelling the lone ask empties that side.
+    CHECK(book.cancel(4));
+    CHECK(book.best_ask_qty() == 0);
+}

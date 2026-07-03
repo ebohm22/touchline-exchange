@@ -29,8 +29,17 @@
 // fill's counterparty field.
 namespace exchange::sim {
 
-// Owner tag for shadow orders: bots are >= 0 (fleet index), the house is -1.
+// Owner tag for shadow orders: bots are >= 0 (fleet index), the house is -1,
+// the market maker is -2, the liquidation executor is -3.
+// A liquidation order's resting window (if any remainder isn't immediately
+// filled) never outlives the single lock-step action that placed it -- the
+// harness cancels any remainder before returning control -- so no other
+// participant should ever actually observe this tag as a fill's maker_owner;
+// it exists so a violation of that invariant fails loudly instead of being
+// silently misattributed to the house.
 inline constexpr int kHouseOwner = -1;
+inline constexpr int kMarketMakerOwner = -2;
+inline constexpr int kLiquidatorOwner = -3;
 
 class ShadowBook {
 public:
@@ -73,6 +82,11 @@ public:
     std::size_t resting_order_count() const { return locate_.size() + unknown_id_count_; }
     exchange::Price best_bid() const;  // 0 == empty side
     exchange::Price best_ask() const;
+    // Aggregate resting qty at the best level (0 == empty side) -- the same
+    // per-level aggregate the public market-data feed publishes, exposed so the
+    // harness can hand participants an honest top-of-book observation.
+    exchange::Qty best_bid_qty() const;
+    exchange::Qty best_ask_qty() const;
 
 private:
     struct Entry {

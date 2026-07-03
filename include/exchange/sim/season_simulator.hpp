@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -15,10 +16,13 @@
 
 #include "exchange/app/application.hpp"
 #include "exchange/custody/config.hpp"
+#include "exchange/custody/liquidation_executor.hpp"
+#include "exchange/observer/season_recording.hpp"
 #include "exchange/sim/archetypes.hpp"
 #include "exchange/sim/belief_model.hpp"
 #include "exchange/sim/gateway_client.hpp"
 #include "exchange/sim/league_table.hpp"
+#include "exchange/sim/market_maker.hpp"
 #include "exchange/sim/random.hpp"
 #include "exchange/sim/shadow_book.hpp"
 #include "exchange/sim/simulated_clock.hpp"
@@ -46,6 +50,20 @@
 // simulated season doubles as a continuous differential test of the exchange.
 namespace exchange::sim {
 
+// Ground truth captured straight from the live production machinery at a
+// recording boundary -- what the REAL ledger/leaderboard said at that exact
+// moment. The capstone test replays the recording's projections up to
+// `sequence` and requires equality (plan 2.6's cross-check: replay isn't just
+// internally consistent, it's correct).
+struct LedgerTruth {
+    std::uint32_t gameweek = 0;
+    bool after_relegation = false;
+    std::uint64_t sequence = 0;  // recording sequence this truth corresponds to
+    std::vector<server::app::LeaderboardEntry> leaderboard;      // production computation
+    std::vector<custody::Position> positions;                    // all nonzero, sorted
+    std::vector<std::pair<custody::AccountId, custody::Cents>> cash;  // house + bots, by id
+};
+
 struct SeasonConfig {
     std::vector<custody::ClubConfig> clubs;   // even count >= 2 (round-robin)
     custody::ListingParams listing;
@@ -63,6 +81,37 @@ struct SeasonConfig {
     std::string db_path;      // "" == in-memory store
     bool verbose = false;     // per-decision reasoning log (plan 4.2)
     std::ostream* log = nullptr;  // progress + reasoning sink; null == silent
+
+    // When set, a single always-on market maker (plan 2.1) quotes all
+    // symbols alongside the bot fleet, through the SAME gateway/custody path
+    // (plan 3.2 -- an ordinary client, no backdoor). nullopt == no MM, i.e.
+    // the plain bot-fleet-only behavior, so seasons without it reproduce byte
+    // for byte. The A/B headline test (plan 2.7) runs one seed with and without it.
+    std::optional<MarketMakerConfig> market_maker;
+
+    // nullopt (default) == no margin system (shorting refused outright), so
+    // seasons without it reproduce byte for byte. When set, the harness wires
+    // a MarginEngine into the Application, computes each bot's/the MM's
+    // per-symbol shorting headroom every turn, and runs a LiquidationExecutor
+    // as a genuine gateway client reacting to margin breaches at
+    // trading_round boundaries.
+    std::optional<custody::MarginConfig> margin;
+
+    // When set, the harness appends every season event (accounts,
+    // listings, trades, results, dividends, gameweek boundaries, relegation
+    // settlement) to this recording, from its already-verified observation
+    // points on the one orchestrator thread -- which is what makes the
+    // recording itself byte-for-byte reproducible from the seed. Non-owning;
+    // null == no recording.
+    exchange::observer::SeasonRecording* recording = nullptr;
+    // When both are set, the harness also captures real-ledger ground truth
+    // at every gameweek boundary (and after relegation settlement) for the
+    // cross-check test. Non-owning; requires `recording`.
+    std::vector<LedgerTruth>* ledger_truths = nullptr;
+    // Live-viewing pace: sleep this long after every bot turn so a human can
+    // watch the observer dashboard move. PURELY presentational -- never
+    // synchronization (the lock-step protocol is unchanged); 0 == flat out.
+    int pace_ms = 0;
 };
 
 struct GameweekStats {
@@ -72,9 +121,19 @@ struct GameweekStats {
     custody::Cents notional = 0;     // cents exchanged
     custody::Cents dividends = 0;    // cents credited at this gameweek's payout
     std::map<custody::Symbol, exchange::Price> closing_price;
-    // Resting orders per symbol at the gameweek close (house + bots), from the
-    // shadow books -- the degenerate-market health metric (plan 2.5).
+    // Resting orders per symbol at the gameweek close (house + bots + MM), from
+    // the shadow books -- the degenerate-market health metric (plan 2.5).
     std::map<custody::Symbol, std::size_t> resting_orders;
+
+    // Liquidity metrics, accumulated over EVERY trading round in the
+    // gameweek (each round x symbol is one observation) -- the A/B evidence
+    // that the MM tightens spreads and keeps books two-sided (plan 2.7 /
+    // success criterion 2). Measured per round, NOT at the gameweek close: at
+    // the close every symbol has just played, so the MM has pulled all its
+    // quotes (POST_RESULT) and a close snapshot would miss its whole point.
+    std::size_t two_sided_books = 0;    // (round,symbol) observations with both a bid and an ask
+    std::size_t one_sided_books = 0;    // (round,symbol) observations missing a side (incl. empty)
+    std::int64_t spread_ticks_sum = 0;  // Σ (best_ask - best_bid) over the two-sided observations
 };
 
 struct BotStanding {
@@ -95,6 +154,11 @@ struct SeasonReport {
     std::int64_t total_volume = 0;
     custody::Cents total_dividends = 0;
     bool ledger_integrity_ok = false;
+
+    // Present iff a market maker ran. Its P&L decomposition
+    // (spread capture / inventory mark / adverse selection) is part of the
+    // canonical report and reconciles exactly to its leaderboard net worth.
+    std::optional<MarketMakerReport> market_maker;
 
     // The whole report as one deterministic string -- the byte-for-byte
     // reproducibility artifact (success criterion 2). Built exclusively from
@@ -134,14 +198,70 @@ private:
         exchange::Side side;
     };
 
+    // The market maker as a harness participant (plan 2.1): its own gateway
+    // session and account, its tracked ledger echo, and the decision engine.
+    // The engine holds the strategy/risk/P&L; this shell holds the transport
+    // and the shadow-book-side bookkeeping, exactly like a Bot does.
+    struct MarketMakerParticipant {
+        std::unique_ptr<GatewayBotClient> client;
+        std::unique_ptr<MarketMakerEngine> engine;
+        custody::AccountId account_id = custody::NO_ACCOUNT;
+        custody::Cents cash = 0;
+        std::map<custody::Symbol, custody::Shares> positions;
+        // Resting MM orders by wire id -> (symbol, side), so a bot taker that
+        // hits an MM quote can be routed to the MM's own maker-fill frame.
+        std::map<exchange::OrderId, std::pair<custody::Symbol, exchange::Side>> orders;
+    };
+
+    // Reads the shadow books for LiquidationExecutor's decision
+    // core -- the harness's own mirror IS the "current best ask" the executor
+    // needs, exactly as mm_observations() already reads it for the MM.
+    class ShadowBookAskOracle : public custody::BestAskOracle {
+    public:
+        explicit ShadowBookAskOracle(const std::map<custody::Symbol, ShadowBook>& books) : books_(books) {}
+        std::optional<exchange::Price> best_ask(const custody::Symbol& symbol) const override {
+            auto it = books_.find(symbol);
+            if (it == books_.end()) return std::nullopt;
+            const exchange::Price ask = it->second.best_ask();
+            return ask > 0 ? std::optional<exchange::Price>(ask) : std::nullopt;
+        }
+
+    private:
+        const std::map<custody::Symbol, ShadowBook>& books_;
+    };
+
+    // The forced-liquidation executor as a harness participant: its own
+    // gateway session, authenticated as LIQUIDATOR_ACCOUNT
+    // (never via signup -- it isn't a broker), plus the transport-agnostic
+    // decision core from custody. Constructed iff config_.margin is set.
+    struct LiquidationParticipant {
+        std::unique_ptr<GatewayBotClient> client;
+        std::unique_ptr<custody::LiquidationExecutor> executor;
+    };
+
     // --- setup ---
     void connect_and_sign_up_bots(unsigned short port);
+    void connect_and_sign_up_mm(unsigned short port);  // no-op when disabled
+    void seed_market_maker();                            // opening IPO purchases (plan 3.1)
+    void connect_and_authenticate_liquidator(unsigned short port);  // no-op when disabled
 
     // --- the lock-step turn protocol ---
     void trading_round(std::uint32_t gameweek, bool reacting_to_results);
-    void take_turn(std::size_t bot_index, const TickContext& ctx);
+    std::vector<custody::Symbol> take_turn(std::size_t bot_index, const TickContext& ctx);
     void execute_cancels(Bot& bot, const std::vector<exchange::OrderId>& cancels);
     void execute_order(std::size_t bot_index, const OrderIntent& intent);
+
+    // --- the market maker's interleaved turns ---
+    void mm_turn(const std::vector<custody::Symbol>& symbols);  // reconcile a symbol set
+    std::vector<QuoteObservation> mm_observations(const std::vector<custody::Symbol>& symbols) const;
+    void mm_execute_decision(const MarketMakerDecision& decision);
+    void mm_execute_cancels(const std::vector<exchange::OrderId>& cancels);
+    void mm_execute_order(const OrderIntent& intent);
+    // Drain the MM's own maker-side frames when a bot taker crosses its quote.
+    void read_mm_maker_fill(exchange::OrderId maker_id, exchange::OrderId taker_id, exchange::Price price,
+                            exchange::Qty qty, bool maker_exhausted);
+    void mm_sync_portfolio();
+    void apply_mm_portfolio_frame(const nlohmann::json& frame);
     // Clamp an intent to the shell's discipline (cash cover for buys, shadow
     // availability for sells, engine bounds). Returns qty 0 when not viable.
     OrderIntent clamp_intent(const Bot& bot, const OrderIntent& intent) const;
@@ -149,8 +269,33 @@ private:
     void apply_portfolio_frame(Bot& bot, const nlohmann::json& frame);
     void read_maker_fill(std::size_t maker_index, exchange::OrderId maker_order_id,
                          exchange::OrderId taker_order_id, exchange::Price price, exchange::Qty qty);
-    void record_trade(const custody::Symbol& symbol, exchange::Price price, exchange::Qty qty);
+    // taker_account identifies the aggressor's account (a bot's or the MM's);
+    // maker_owner is the shadow owner tag (bot index, house, or MM).
+    void record_trade(const custody::Symbol& symbol, exchange::Price price, exchange::Qty qty,
+                      custody::AccountId taker_account, int maker_owner, exchange::Side taker_side);
     void reduce_open_order(Bot& bot, exchange::OrderId id, exchange::Qty qty);
+
+    // --- forced liquidation ---
+    // Called at trading_round boundaries: drains pending_liquidations_,
+    // submitting incremental buy-to-cover orders on each breached account's
+    // behalf until it is no longer breached or its book is too thin to act on
+    // right now (left pending for the next round's retry either way -- see
+    // the .cpp for why the margin engine's breach latch makes this the
+    // harness's job, not something a re-fired handler call can drive).
+    void process_liquidations();
+    void liquidation_execute_order(custody::AccountId account, const custody::LiquidationOrder& plan);
+    // Refresh the harness's own tracked view (bot.cash/positions or
+    // mm_->cash/positions) of whichever account a liquidation fill just
+    // attributed to -- the fill frame itself lands on the LIQUIDATOR's own
+    // socket (it owns the order at the router level), never the target's, so
+    // this is an explicit get_portfolio round trip on the target's own idle
+    // session, not a push the target receives automatically.
+    void sync_target_portfolio(custody::AccountId account);
+
+    // --- recording hooks (all on the orchestrator thread) ---
+    void record_initial_events();  // house account + every club's listing
+    custody::AccountId account_of_owner(int shadow_owner) const;
+    void capture_ledger_truth(std::uint32_t gameweek, bool after_relegation);
 
     // --- per-bot views ---
     std::vector<MarketObservation> build_observations(const Bot& bot, std::uint32_t gameweek) const;
@@ -176,7 +321,23 @@ private:
     boost::asio::io_context client_io_;
 
     std::vector<Bot> bots_;
+    std::unique_ptr<MarketMakerParticipant> mm_;  // null == no market maker
+    std::unique_ptr<LiquidationParticipant> liquidation_;  // null == no margin system
+    // Accounts MarginEngine's breach handler has flagged, not yet resolved.
+    // std::set (ordered), not unordered_set: process_liquidations() iterates
+    // this to decide submission order -- a decision path -- and once an
+    // account breaches, MarginEngine's own latch means IT won't re-fire while
+    // still breached, so the harness (not the handler) is what keeps retrying
+    // until state().breached is actually false.
+    std::set<custody::AccountId> pending_liquidations_;
+    // Dedupe for Insolvency events: mark_insolvent/is_insolvent is a latch
+    // that never resets, so without this an account stuck at the floor would
+    // append a fresh Insolvency event every round it's re-checked.
+    std::set<custody::AccountId> recorded_insolvent_;
     std::map<custody::Symbol, ShadowBook> books_;
+    // Declared after books_ so this reference binds to an already-constructed
+    // object (avoids -Wreorder, treated as an error by this build).
+    ShadowBookAskOracle liquidation_asks_{books_};
     std::map<custody::Symbol, exchange::Price> last_trade_;
     std::map<custody::Symbol, std::deque<exchange::Price>> tape_history_;
     std::unordered_map<exchange::OrderId, OrderRecord> order_records_;
@@ -186,6 +347,10 @@ private:
 
     std::int64_t tick_counter_ = 0;
     GameweekStats* current_stats_ = nullptr;  // where record_trade accumulates
+    std::uint32_t current_gameweek_ = 0;      // stamped onto recorded trade events
+    // The market maker's record-date holdings, snapshotted at the gameweek lock
+    // for the independent dividend oracle (mirrors the per-bot record_positions).
+    std::map<custody::Symbol, custody::Shares> mm_record_positions_;
 };
 
 }  // namespace exchange::sim

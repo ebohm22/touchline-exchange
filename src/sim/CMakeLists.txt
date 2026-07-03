@@ -24,7 +24,7 @@ target_compile_features(sim_core PUBLIC cxx_std_20)
 add_library(sim_runner
   gateway_client.cpp
   season_simulator.cpp)
-target_link_libraries(sim_runner PUBLIC sim_core server_app Boost::headers nlohmann_json::nlohmann_json)
+target_link_libraries(sim_runner PUBLIC sim_core server_app observer_core Boost::headers nlohmann_json::nlohmann_json)
 target_link_libraries(sim_runner PRIVATE exchange_warnings)
 target_compile_features(sim_runner PUBLIC cxx_std_20)
 
@@ -32,7 +32,7 @@ target_compile_features(sim_runner PUBLIC cxx_std_20)
 # done). Lives beside the libraries it drives; same tsan-suppressions note as
 # exchange_server_main (see the root CMakeLists).
 add_executable(season_sim season_sim_main.cpp)
-target_link_libraries(season_sim PRIVATE sim_runner exchange_warnings)
+target_link_libraries(season_sim PRIVATE sim_runner server_observer exchange_warnings)
 if(EXCHANGE_TSAN)
   target_link_libraries(season_sim PRIVATE tsan_suppressions)
 endif()

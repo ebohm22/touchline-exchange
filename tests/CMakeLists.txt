@@ -82,6 +82,9 @@ if(EXCHANGE_BUILD_SERVER)
     server/app/test_persistence_restart.cpp
     server/app/test_integration_brokerage.cpp
     server/sim/test_season_simulator.cpp
+    server/sim/test_market_maker_season.cpp
+    server/sim/test_season_observer.cpp
+    server/sim/test_short_squeeze.cpp
     server/observer/test_observer_server.cpp)
 
   target_link_libraries(server_tests PRIVATE

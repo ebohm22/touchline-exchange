@@ -3,21 +3,38 @@
 //
 //   season_sim [--seed N] [--bots N] [--gameweeks N] [--archetype NAME]
 //              [--clubs path] [--dividends path] [--days N] [--csv path]
+//              [--record path] [--observer-port N] [--pace-ms N]
 //              [--verbose] [--quiet]
 //
 // Defaults: seed 42, 20 bots, the full 38-gameweek season over the committed
 // config/clubs.json + config/dividends.json, progress on stdout. The report
 // (canonical form) always prints; rerunning with the same seed reproduces it
 // byte for byte. --csv writes per-gameweek closing prices for plotting.
+//
+// Observer flags: --record writes the season recording as JSON-lines
+// (one SeasonEvent per line -- load it in the dashboard later, no live
+// process needed); --observer-port serves the live observer WebSocket feed on
+// that port, during the run and afterwards until Ctrl-C, so a dashboard can
+// watch the season happen and then scrub it; --pace-ms slows the harness down
+// to a humanly watchable speed (presentation only -- 0, the default, changes
+// nothing).
 
+#include <atomic>
+#include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 
 #include "exchange/custody/config_loader.hpp"
+#include "exchange/observer/season_recording.hpp"
+#include "exchange/server/observer/observer_server.hpp"
+#include "exchange/sim/market_maker.hpp"
 #include "exchange/sim/season_simulator.hpp"
 
 namespace {
@@ -25,8 +42,17 @@ namespace {
 void usage() {
     std::cerr << "usage: season_sim [--seed N] [--bots N] [--gameweeks N] [--archetype NAME]\n"
                  "                  [--clubs path] [--dividends path] [--days N] [--share-divisor N]\n"
-                 "                  [--csv path] [--verbose] [--quiet]\n";
+                 "                  [--csv path] [--record path] [--observer-port N] [--pace-ms N]\n"
+                 "                  [--mm] [--mm-config path] [--mm-naive]\n"
+                 "                  [--margin] [--margin-config path]\n"
+                 "                  [--verbose] [--quiet]\n";
 }
+
+// Ctrl-C handling for the post-season serving phase only. A plain flag +
+// polling wait is the async-signal-safe idiom; this is CLI shutdown UX, not
+// harness synchronization (the season itself is long since finished).
+std::atomic<bool> g_interrupted{false};
+void on_sigint(int) { g_interrupted.store(true); }
 
 }  // namespace
 
@@ -35,7 +61,23 @@ int main(int argc, char** argv) {
     std::string clubs_path = "config/clubs.json";
     std::string dividends_path = "config/dividends.json";
     std::string csv_path;
+    std::string record_path;
+    unsigned short observer_port = 0;
+    bool serve_observer = false;
     bool quiet = false;
+    // Market maker: --mm turns it on with built-in defaults;
+    // --mm-config loads tuned parameters from committed JSON; --mm-naive runs
+    // the deliberate always-tight baseline (windows off) for the
+    // adverse-selection A/B comparison (plan 2.7 / success criterion 3).
+    bool enable_mm = false;
+    bool mm_naive = false;
+    std::string mm_config_path;
+    // --margin turns on the margin system with built-in defaults;
+    // --margin-config loads tuned parameters (initial_buffer, maintenance_
+    // ratio, short_interest_cap_fraction, grace_window_s, liquidation_*) from
+    // committed JSON, same pattern as --mm-config.
+    bool enable_margin = false;
+    std::string margin_config_path;
     config.bot_count = 20;
     // The sim's default economy: a higher divisor than production's 50 keeps
     // the house's IPO overhang small relative to a 20-bot fleet's wealth, so
@@ -73,6 +115,26 @@ int main(int argc, char** argv) {
             config.listing.share_divisor = std::stoll(next("--share-divisor"));
         } else if (arg == "--csv") {
             csv_path = next("--csv");
+        } else if (arg == "--record") {
+            record_path = next("--record");
+        } else if (arg == "--observer-port") {
+            observer_port = static_cast<unsigned short>(std::stoul(next("--observer-port")));
+            serve_observer = true;  // 0 still serves, on an OS-assigned port
+        } else if (arg == "--pace-ms") {
+            config.pace_ms = std::stoi(next("--pace-ms"));
+        } else if (arg == "--mm") {
+            enable_mm = true;
+        } else if (arg == "--mm-config") {
+            mm_config_path = next("--mm-config");
+            enable_mm = true;
+        } else if (arg == "--mm-naive") {
+            mm_naive = true;
+            enable_mm = true;
+        } else if (arg == "--margin") {
+            enable_margin = true;
+        } else if (arg == "--margin-config") {
+            margin_config_path = next("--margin-config");
+            enable_margin = true;
         } else if (arg == "--verbose") {
             config.verbose = true;
         } else if (arg == "--quiet") {
@@ -87,6 +149,63 @@ int main(int argc, char** argv) {
         config.clubs = exchange::custody::load_clubs(clubs_path);
         config.dividend_formula = exchange::custody::load_dividend_formula(dividends_path);
         if (!quiet) config.log = &std::cout;
+
+        if (enable_mm) {
+            exchange::sim::MarketMakerConfig mm = mm_config_path.empty()
+                                                      ? exchange::sim::MarketMakerConfig{}
+                                                      : exchange::sim::load_market_maker_config(mm_config_path);
+            config.market_maker = mm_naive ? mm.naive_windows() : mm;
+            if (!quiet) {
+                std::cout << "market maker: enabled" << (mm_naive ? " (naive always-tight baseline)" : "")
+                          << (mm_config_path.empty() ? " with default config" : " from " + mm_config_path)
+                          << "\n";
+            }
+        }
+
+        if (enable_margin) {
+            config.margin = margin_config_path.empty()
+                                ? exchange::custody::MarginConfig{}
+                                : exchange::custody::load_margin_config(margin_config_path);
+            if (!quiet) {
+                std::cout << "margin/short-selling: enabled"
+                          << (margin_config_path.empty() ? " with default config" : " from " + margin_config_path)
+                          << "\n";
+            }
+        }
+
+        // The observer stack (plan 2.3): one recording, appended by the
+        // harness, optionally written through to disk and/or served live.
+        exchange::observer::SeasonRecording recording;
+        if (!record_path.empty() || serve_observer) config.recording = &recording;
+        if (!record_path.empty() && !recording.open_jsonl_sink(record_path)) {
+            std::cerr << "season_sim: cannot open --record file " << record_path << "\n";
+            return 1;
+        }
+        std::unique_ptr<exchange::server::observer::ObserverServer> feed;
+        std::thread feed_thread;
+        // Stops + joins the feed on EVERY exit path (stop() is idempotent);
+        // without this, an exception during the season would unwind past a
+        // joinable std::thread and terminate.
+        struct FeedGuard {
+            std::unique_ptr<exchange::server::observer::ObserverServer>& feed;
+            std::thread& thread;
+            ~FeedGuard() {
+                if (feed) feed->stop();
+                if (thread.joinable()) thread.join();
+            }
+        } feed_guard{feed, feed_thread};
+        if (serve_observer) {
+            feed = std::make_unique<exchange::server::observer::ObserverServer>(
+                exchange::server::observer::ObserverServerConfig{observer_port,
+                                                                 /*io_thread_count=*/1,
+                                                                 /*batch_size=*/256},
+                recording);
+            feed_thread = std::thread([&feed] { feed->run(); });
+            if (!quiet) {
+                std::cout << "observer feed: ws://localhost:" << feed->port()
+                          << " (open web/observer.html and connect)\n";
+            }
+        }
 
         exchange::sim::SeasonSimulator simulator(std::move(config));
         const exchange::sim::SeasonReport report = simulator.run();
@@ -108,6 +227,22 @@ int main(int argc, char** argv) {
                 csv << "\n";
             }
             std::cout << "price series written to " << csv_path << "\n";
+        }
+
+        if (!record_path.empty()) {
+            recording.close_jsonl_sink();
+            std::cout << "season recording (" << recording.size() << " events) written to "
+                      << record_path << "\n";
+        }
+        if (feed) {
+            std::cout << "season complete -- observer feed still serving on ws://localhost:"
+                      << feed->port() << "; Ctrl-C to exit\n";
+            std::signal(SIGINT, on_sigint);
+            while (!g_interrupted.load()) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            }
+            feed->stop();
+            feed_thread.join();
         }
         return 0;
     } catch (const std::exception& error) {

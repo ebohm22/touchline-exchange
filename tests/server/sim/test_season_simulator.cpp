@@ -169,7 +169,12 @@ TEST_CASE("04 no symbol's book goes permanently dead", "[sim][capstone]") {
     // resting fundamentalist quotes and unsold house inventory) must keep
     // every book alive. "Dead" = zero resting orders at a gameweek close; two
     // consecutive dead closes on one symbol fails the phase's health bar.
-    const SeasonReport report = run_season(test_config(/*seed=*/42, /*bots=*/8));
+    // 16, not 8: a 7th archetype ("skeptic") was added to the fleet
+    // cycle, so a fixed 8-bot fleet now carries only one noise/liquidity bot
+    // instead of two -- too thin a liquidity floor for this guarantee to hold
+    // with confidence. 16 bots gives two full cycles (two noise bots
+    // minimum) regardless of how many archetypes the cycle contains.
+    const SeasonReport report = run_season(test_config(/*seed=*/42, /*bots=*/16));
 
     std::map<std::string, int> consecutive_dead;
     for (const auto& gw : report.per_gameweek) {

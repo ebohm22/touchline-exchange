@@ -167,4 +167,18 @@ int ShadowBook::owner_of(exchange::OrderId id) const {
 exchange::Price ShadowBook::best_bid() const { return bids_.empty() ? 0 : bids_.begin()->first; }
 exchange::Price ShadowBook::best_ask() const { return asks_.empty() ? 0 : asks_.begin()->first; }
 
+exchange::Qty ShadowBook::best_bid_qty() const {
+    if (bids_.empty()) return 0;
+    exchange::Qty total = 0;
+    for (const auto& entry : bids_.begin()->second) total += entry.remaining;
+    return total;
+}
+
+exchange::Qty ShadowBook::best_ask_qty() const {
+    if (asks_.empty()) return 0;
+    exchange::Qty total = 0;
+    for (const auto& entry : asks_.begin()->second) total += entry.remaining;
+    return total;
+}
+
 }  // namespace exchange::sim
