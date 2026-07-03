@@ -13,7 +13,11 @@
 const SYMBOLS = ["LIV", "ARS", "MCI", "CHE", "NEW", "AVL", "NFO", "BHA", "BOU", "BRE",
                  "FUL", "CRY", "EVE", "WHU", "MUN", "WOL", "TOT", "LEI", "IPS", "SOU"];
 
-const HOST = location.hostname || "localhost";
+// Derive the server host from the page's own host, but fall back to localhost
+// for wildcard/empty hosts (e.g. the page opened at 0.0.0.0 or [::]) -- the
+// exchange's acceptors bind IPv4, so an IPv6-wildcard host would never connect.
+const WILDCARD_HOSTS = new Set(["", "0.0.0.0", "::", "[::]"]);
+const HOST = WILDCARD_HOSTS.has(location.hostname) ? "localhost" : location.hostname;
 const MARKET_DATA_URL = `ws://${HOST}:9001`;
 const ORDER_ENTRY_URL = `ws://${HOST}:9002`;
 
