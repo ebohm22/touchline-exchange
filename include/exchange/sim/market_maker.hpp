@@ -69,11 +69,25 @@ struct MarketMakerConfig {
     int post_result_min_trades = 3;
     int post_result_settle_rounds = 2;
 
-    // Inventory (2.4 / 3.1): seeded like the house -- an opening buy from each
-    // club's IPO ask -- then a target that glides linearly to zero by season
-    // end as the inventory distributes out.
-    exchange::Qty seed_qty = 24;      // per-symbol opening purchase (cash-bounded)
+    // Inventory. Two modes:
+    //   inventory_neutral == false: the legacy model -- seeded like the house
+    //     (an opening buy from each club's IPO ask), then a target that glides
+    //     linearly to zero by season end as the inventory distributes out.
+    //   inventory_neutral == true: target_position is zero for every symbol at
+    //     all times, with no opening seed. The MM holds no structural long; it
+    //     supports its ask quotes with shorting (bounded by margin) rather than
+    //     inventory ownership. This removes the directional exposure -- being
+    //     forced long and marking losses when a club falls -- that otherwise
+    //     dominates its P&L. Requires the margin system (shorting) to be on.
+    bool inventory_neutral = false;
+    exchange::Qty seed_qty = 24;      // per-symbol opening purchase (cash-bounded, seed mode only)
     double seed_cash_fraction = 0.6;  // never spend more than this seeding
+
+    // Fee-clearance sanity margin: round-trip spread capture must exceed the
+    // round-trip transaction fee by at least this factor, or the MM loses on
+    // every round trip regardless of how well its quotes are timed. Checked via
+    // clears_fee() before trusting a full-season P&L.
+    double fee_safety_margin = 1.5;
 
     // Risk (2.5) -- built and tested before strategy tuning (3.4).
     custody::Shares max_position = 60;   // per symbol
@@ -83,8 +97,21 @@ struct MarketMakerConfig {
     custody::Cents max_gross_exposure = 900'000;  // cap on sum(position x last), cents
     custody::Cents loss_limit = 150'000;  // kill switch: session P&L <= -this halts everything
 
-    // The always-tight baseline of plan 2.7/6.3: window RESPONSES off (no
-    // widening, no pulling), measurement and everything else untouched.
+    // The MM's edge on a full round trip is 2 x base_half_spread ticks; the
+    // cost is the transaction fee on both the buy and the sell. Returns true iff
+    // the edge clears the cost by fee_safety_margin at the given reference price.
+    // A false here means no strategy tuning can make the MM profitable -- only a
+    // wider spread (or a lower fee) can -- so it is checked before any full
+    // season is used to judge other tuning.
+    bool clears_fee(std::int64_t transaction_fee_bps, exchange::Price reference_price) const {
+        const double round_trip_capture = 2.0 * static_cast<double>(base_half_spread);
+        const double round_trip_fee =
+            2.0 * (static_cast<double>(transaction_fee_bps) / 10'000.0) * static_cast<double>(reference_price);
+        return round_trip_capture > round_trip_fee * fee_safety_margin;
+    }
+
+    // The always-tight baseline: window RESPONSES off (no widening, no pulling),
+    // measurement and everything else untouched.
     MarketMakerConfig naive_windows() const {
         MarketMakerConfig naive = *this;
         naive.pre_match_spread_mult = 1.0;

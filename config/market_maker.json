@@ -20,10 +20,12 @@
   "post_result_min_trades": 3,
   "post_result_settle_rounds": 2,
 
+  "inventory_neutral": true,
   "seed_qty": 24,
   "seed_cash_fraction": 0.6,
+  "fee_safety_margin": 1.5,
 
-  "max_position": 60,
+  "max_position": 30,
   "unwind_trigger_fraction": 0.8,
   "unwind_release_fraction": 0.6,
   "unwind_cross_ticks": 8,

@@ -56,8 +56,10 @@ MarketMakerConfig load_market_maker_config(const std::string& path) {
     c.post_result_min_trades = static_cast<int>(i64_or(j, "post_result_min_trades", c.post_result_min_trades));
     c.post_result_settle_rounds =
         static_cast<int>(i64_or(j, "post_result_settle_rounds", c.post_result_settle_rounds));
+    c.inventory_neutral = bool_or(j, "inventory_neutral", c.inventory_neutral);
     c.seed_qty = i64_or(j, "seed_qty", c.seed_qty);
     c.seed_cash_fraction = dbl_or(j, "seed_cash_fraction", c.seed_cash_fraction);
+    c.fee_safety_margin = dbl_or(j, "fee_safety_margin", c.fee_safety_margin);
     c.max_position = i64_or(j, "max_position", c.max_position);
     c.unwind_trigger_fraction = dbl_or(j, "unwind_trigger_fraction", c.unwind_trigger_fraction);
     c.unwind_release_fraction = dbl_or(j, "unwind_release_fraction", c.unwind_release_fraction);
@@ -591,8 +593,11 @@ bool MarketMakerEngine::adverse_marked(const custody::Symbol& symbol, std::int64
 custody::Shares MarketMakerEngine::glide_target(const custody::Symbol& symbol) const {
     auto it = seed_target_.find(symbol);
     if (it == seed_target_.end()) return 0;
-    // Linear glide from the seeded inventory to zero by the final gameweek
-    // (3.1: the target is a declining path as IPO inventory distributes out).
+    // Inventory-neutral mode: the target is flat everywhere, always -- the MM
+    // takes no structural position and supports asks via shorting instead.
+    if (config_.inventory_neutral) return 0;
+    // Linear glide from the seeded inventory to zero by the final gameweek: the
+    // target is a declining path as IPO inventory distributes out.
     const std::uint32_t g = std::min(gameweek_, total_gameweeks_);
     const std::int64_t remaining = static_cast<std::int64_t>(total_gameweeks_) - static_cast<std::int64_t>(g);
     const std::int64_t span = std::max<std::int64_t>(1, static_cast<std::int64_t>(total_gameweeks_) - 1);
@@ -628,7 +633,11 @@ MarketMakerDecision MarketMakerEngine::initial_inventory(const std::vector<Quote
     starting_cash_ = cash;
     seeded_ = true;
 
-    // Seed like the underwriter (3.1): buy up to seed_qty of every symbol from
+    // Inventory-neutral mode buys no opening inventory: it starts flat and
+    // supports both sides of its quotes from zero, using shorting for asks.
+    if (config_.inventory_neutral) return decision;
+
+    // Seed like the underwriter: buy up to seed_qty of every symbol from
     // the visible IPO ask, capped in total by seed_cash_fraction of cash. The
     // seeded quantity anchors each symbol's target glide.
     custody::Cents budget = static_cast<custody::Cents>(
