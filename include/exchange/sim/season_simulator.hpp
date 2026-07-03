@@ -88,6 +88,15 @@ struct SeasonConfig {
     custody::EconomyConfig economy;
     double broker_cash_market_cap_fraction = 0.0;
     double cash_lognormal_sigma = 0.0;
+
+    // Float sizing against aggregate deployable capital. When
+    // float_capital_multiple > 0, share_divisor is recomputed so total opening
+    // market cap ~= float_capital_multiple x (bot_count x starting_cash x
+    // equity_allocation_fraction) -- bounding float to what the market can
+    // actually absorb, so price stays sensitive to demand. 0 == leave
+    // listing.share_divisor untouched.
+    double float_capital_multiple = 0.0;
+    double equity_allocation_fraction = 0.65;
     std::uint32_t max_gameweeks = 0;            // 0 == the world's full season
     int pre_match_trading_days = 4;             // daily reassessment rounds before each lock
     int tape_lookback_rounds = 5;               // window for MarketObservation::recent_return

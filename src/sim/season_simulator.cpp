@@ -32,6 +32,25 @@ std::string side_name(exchange::Side side) { return side == exchange::Side::Buy 
 // as the policy stream tag).
 constexpr std::uint64_t kCashStream = 0xCA'54'D1'57'CA'54'D1'57ull;
 
+// Float sizing (applied to the whole config up front, so the harness's shadow
+// books and the real Application agree on share_divisor): recompute it so total
+// opening market cap is on the order of what the bot fleet can actually deploy.
+// Done before anything reads listing.share_divisor -- and before cash
+// distribution, so the two aren't circular (float uses the base starting cash;
+// cash distribution then uses the resulting market cap).
+SeasonConfig apply_float_sizing(SeasonConfig config) {
+    if (config.float_capital_multiple > 0.0 && config.bot_count > 0) {
+        const double aggregate_capital = static_cast<double>(config.bot_count) *
+                                         static_cast<double>(config.listing.starting_cash) *
+                                         config.equity_allocation_fraction;
+        const auto target_market_cap =
+            static_cast<custody::Cents>(config.float_capital_multiple * aggregate_capital);
+        config.listing.share_divisor =
+            custody::recommend_share_divisor(config.clubs, config.listing, target_market_cap);
+    }
+    return config;
+}
+
 server::app::ApplicationConfig make_app_config(const SeasonConfig& config) {
     server::app::ApplicationConfig app;
     app.server.port = 0;                // all OS-assigned: parallel test runs never collide
@@ -91,7 +110,7 @@ std::int64_t season_start(const SeasonConfig& config) {
 }  // namespace
 
 SeasonSimulator::SeasonSimulator(SeasonConfig config)
-    : config_(std::move(config)),
+    : config_(apply_float_sizing(std::move(config))),
       seeds_(config_.seed),
       clock_(season_start(config_)),
       world_(config_.clubs, seeds_.world(), config_.world, clock_.fn()),

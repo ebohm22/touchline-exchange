@@ -50,7 +50,7 @@ void usage() {
                  "                  [--mm] [--mm-config path] [--mm-naive]\n"
                  "                  [--margin] [--margin-config path]\n"
                  "                  [--economy] [--economy-config path] [--balanced]\n"
-                 "                  [--cash-fraction F] [--cash-sigma S] [--metrics]\n"
+                 "                  [--cash-fraction F] [--cash-sigma S] [--float-multiple F] [--metrics]\n"
                  "                  [--verbose] [--quiet]\n";
 }
 
@@ -94,6 +94,9 @@ int main(int argc, char** argv) {
     bool balanced_archetypes = false;
     double cash_fraction = 0.0;
     double cash_sigma = 0.0;
+    // --float-multiple sizes total opening market cap to this multiple of the
+    // fleet's aggregate deployable capital (share_divisor recomputed).
+    double float_multiple = 0.0;
     bool show_metrics = false;
     config.bot_count = 20;
     // The sim's default economy: a higher divisor than production's 50 keeps
@@ -163,6 +166,8 @@ int main(int argc, char** argv) {
             cash_fraction = std::stod(next("--cash-fraction"));
         } else if (arg == "--cash-sigma") {
             cash_sigma = std::stod(next("--cash-sigma"));
+        } else if (arg == "--float-multiple") {
+            float_multiple = std::stod(next("--float-multiple"));
         } else if (arg == "--metrics") {
             show_metrics = true;
         } else if (arg == "--verbose") {
@@ -224,6 +229,7 @@ int main(int argc, char** argv) {
         if (balanced_archetypes) config.archetype_cycle = exchange::sim::balanced_archetype_cycle();
         config.broker_cash_market_cap_fraction = cash_fraction;
         config.cash_lognormal_sigma = cash_sigma;
+        config.float_capital_multiple = float_multiple;
 
         // The observer stack: one recording, appended by the
         // harness, optionally written through to disk and/or served live.
