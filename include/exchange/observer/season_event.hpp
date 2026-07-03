@@ -6,7 +6,7 @@
 
 #include "exchange/custody/types.hpp"
 
-// The foundational type (plan 2.1): ONE flat, well-typed event struct
+// The foundational type: ONE flat, well-typed event struct
 // covering every kind of thing the season dashboard renders, so the whole
 // season is a single ordered, sequenced log -- not four separate subsystem
 // queries stitched together after the fact. Current state is never the source
@@ -39,7 +39,7 @@ enum class SeasonEventType {
     Insolvency,            // liquidation exhausted every short and equity is still negative
 };
 
-// Kept as one flat struct (plan 4.2), optional-typed per event kind, rather
+// Kept as one flat struct, optional-typed per event kind, rather
 // than a class hierarchy: flatness is what keeps a single sequenced log (and
 // therefore a single scrub bar) coherent, and keeps the JSONL codec trivial.
 struct SeasonEvent {
@@ -84,6 +84,16 @@ struct SeasonEvent {
     std::optional<custody::Cents> equity;           // MarginCall, Insolvency
     std::optional<custody::Cents> short_liability;  // MarginCall
 
+    // Closed economy. On a Trade: `fee` is the per-side
+    // transaction fee (each of buyer/seller paid it) and `pool_diversion` is the
+    // extra routed to the pool when the seller is the house -- absent/zero on a
+    // an economy-off recording, so those events replay unchanged. On a
+    // GameweekBoundary: `pool_balance` snapshots the DividendPool at that stop,
+    // the source for the pool-over-time panel and a cross-check anchor.
+    std::optional<custody::Cents> fee;             // Trade
+    std::optional<custody::Cents> pool_diversion;  // Trade (house sell only)
+    std::optional<custody::Cents> pool_balance;    // GameweekBoundary
+
     friend bool operator==(const SeasonEvent&, const SeasonEvent&) = default;
 };
 
@@ -95,15 +105,21 @@ SeasonEvent account_created_event(std::int64_t ts, custody::AccountId account,
                                   bool is_house);
 SeasonEvent listing_event(std::int64_t ts, custody::Symbol symbol, std::string club_name,
                           custody::Shares issued_shares, exchange::Price opening_price);
+// fee is the per-side transaction fee both counterparties paid; pool_diversion
+// is the extra routed to the pool on a house IPO sale (0 otherwise). Both
+// default to 0, so a caller with the economy off records a an economy-off trade.
 SeasonEvent trade_event(std::int64_t ts, std::uint32_t gameweek, custody::Symbol symbol,
                         exchange::Price price, exchange::Qty qty, custody::AccountId buyer,
-                        custody::AccountId seller, exchange::Side taker_side);
+                        custody::AccountId seller, exchange::Side taker_side,
+                        custody::Cents fee = 0, custody::Cents pool_diversion = 0);
 SeasonEvent dividend_event(std::int64_t ts, std::uint32_t gameweek, custody::AccountId account,
                            custody::Symbol symbol, custody::Cents per_share,
                            custody::Shares shares, custody::Cents amount);
 SeasonEvent match_result_event(std::int64_t ts, std::uint32_t gameweek, custody::Symbol home,
                                custody::Symbol away, int home_score, int away_score);
-SeasonEvent gameweek_boundary_event(std::int64_t ts, std::uint32_t gameweek);
+// pool_balance snapshots the DividendPool at this boundary (0 == economy off).
+SeasonEvent gameweek_boundary_event(std::int64_t ts, std::uint32_t gameweek,
+                                    custody::Cents pool_balance = 0);
 SeasonEvent relegation_settlement_event(std::int64_t ts, std::uint32_t gameweek,
                                         custody::AccountId account, custody::Symbol symbol,
                                         custody::Shares shares, custody::Cents amount);

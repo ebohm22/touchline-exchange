@@ -11,7 +11,8 @@ add_library(observer_core
   season_event.cpp
   season_event_codec.cpp
   season_recording.cpp
-  projections.cpp)
+  projections.cpp
+  season_metrics.cpp)
 target_include_directories(observer_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(observer_core PUBLIC custody nlohmann_json::nlohmann_json)
 target_link_libraries(observer_core PRIVATE exchange_warnings)

@@ -100,6 +100,10 @@ json to_json(const SeasonEvent& event) {
 
     put(j, "equity", event.equity);
     put(j, "short_liability", event.short_liability);
+
+    put(j, "fee", event.fee);
+    put(j, "pool_diversion", event.pool_diversion);
+    put(j, "pool_balance", event.pool_balance);
     return j;
 }
 
@@ -143,7 +147,10 @@ std::optional<SeasonEvent> season_event_from_json(const json& j) {
          get(j, "home_goals", event.home_score) &&
          get(j, "away_goals", event.away_score) &&
          get(j, "equity", event.equity) &&
-         get(j, "short_liability", event.short_liability);
+         get(j, "short_liability", event.short_liability) &&
+         get(j, "fee", event.fee) &&
+         get(j, "pool_diversion", event.pool_diversion) &&
+         get(j, "pool_balance", event.pool_balance);
     if (!ok) return std::nullopt;
 
     const auto side_it = j.find("taker_side");

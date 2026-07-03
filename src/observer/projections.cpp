@@ -17,6 +17,11 @@ struct LedgerState {
     std::map<custody::AccountId, AccountState> accounts;
     HoldingsMatrix holdings;
     std::map<custody::Symbol, exchange::Price> last_price;
+    // The DividendPool, evolved exactly the way the real ledger does:
+    // fees + house diversion flow IN on a trade, dividend movements flow the
+    // account_delta OUT (negative for a short pay-in-lieu, i.e. flow in). Zero
+    // throughout a an economy-off recording (no fee/diversion/pool events).
+    custody::Cents pool = 0;
 
     void apply(const SeasonEvent& event) {
         switch (event.type) {
@@ -47,16 +52,27 @@ struct LedgerState {
                 const custody::Cents notional = custody::notional_cents(price, qty);
                 const custody::AccountId buyer = event.buyer_id.value_or(custody::NO_ACCOUNT);
                 const custody::AccountId seller = event.seller_id.value_or(custody::NO_ACCOUNT);
-                accounts[buyer].cash -= notional;
+                // Each side pays the transaction fee; the house's IPO
+                // sale additionally diverts to the pool. Both default to 0, so a
+                // an economy-off trade replays exactly as before. This mirrors
+                // CustodyLedger::apply_account_fill to the cent, which is what
+                // keeps these projections equal to the real ledger.
+                const custody::Cents fee = event.fee.value_or(0);
+                const custody::Cents diversion = event.pool_diversion.value_or(0);
+                accounts[buyer].cash -= notional + fee;
                 holdings[buyer][symbol] += qty;
-                accounts[seller].cash += notional;
+                accounts[seller].cash += notional - fee - diversion;
                 holdings[seller][symbol] -= qty;
+                pool += 2 * fee + diversion;
                 last_price[symbol] = price;
                 break;
             }
             case SeasonEventType::Dividend: {
-                accounts[event.account_id.value_or(custody::NO_ACCOUNT)].cash +=
-                    event.amount.value_or(0);
+                // account_delta: >0 pays a long FROM the pool, <0 collects a
+                // short's pay-in-lieu INTO it -- the conserving settle_dividend.
+                const custody::Cents amount = event.amount.value_or(0);
+                accounts[event.account_id.value_or(custody::NO_ACCOUNT)].cash += amount;
+                pool -= amount;
                 break;
             }
             case SeasonEventType::RelegationSettlement: {
@@ -139,6 +155,24 @@ std::map<custody::AccountId, custody::Cents> compute_cash(const SeasonRecording&
     std::map<custody::AccountId, custody::Cents> cash;
     for (const auto& [id, account] : state.accounts) cash[id] = account.cash;
     return cash;
+}
+
+custody::Cents compute_pool_balance(const SeasonRecording& recording, std::uint64_t up_to_sequence) {
+    return replay_ledger(recording, up_to_sequence).pool;
+}
+
+std::vector<PoolPoint> pool_history(const SeasonRecording& recording, std::uint64_t up_to_sequence) {
+    // The pool balance snapshotted at each settled gameweek -- the pool-over-time
+    // panel's data. Read straight off the GameweekBoundary events, so
+    // it needs no replay and is trivially the same number the real ledger held.
+    std::vector<PoolPoint> points;
+    recording.visit_up_to(up_to_sequence, [&points](const SeasonEvent& event) {
+        if (event.type == SeasonEventType::GameweekBoundary) {
+            points.push_back(PoolPoint{event.gameweek.value_or(0), event.sequence,
+                                       event.pool_balance.value_or(0)});
+        }
+    });
+    return points;
 }
 
 std::vector<PricePoint> compute_price_history(const SeasonRecording& recording,

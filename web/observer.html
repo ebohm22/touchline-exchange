@@ -108,6 +108,23 @@
       </div>
     </section>
 
+    <!-- Phase 11 closed-economy health (plan 2.5): the dividend pool over the
+         season, and whether the market is pricing merit. Both are pure
+         projections over the same recording. -->
+    <section class="panel pool-panel">
+      <h2>Dividend pool <span id="pool-headline" class="muted"></span></h2>
+      <div class="chart-box"><canvas id="pool-chart"></canvas></div>
+      <p class="muted pool-note">Fees + IPO diversion fund it; dividends draw from it.
+        A stable band is healthy; a slide to zero means constant haircuts.</p>
+    </section>
+
+    <section class="panel scatter-panel">
+      <h2>Performance vs. price <span id="scatter-headline" class="muted">one point per club</span></h2>
+      <div class="chart-box"><canvas id="scatter-chart"></canvas></div>
+      <p class="muted pool-note">x: cumulative on-pitch performance · y: price return since IPO.
+        A rising cloud means the market is pricing merit.</p>
+    </section>
+
     <!-- Gameweek panel (plan 2.4): one week across all clubs -->
     <section class="panel gw-panel">
       <h2>Gameweek <select id="gw-select"></select>

@@ -30,7 +30,8 @@ SeasonEvent listing_event(std::int64_t ts, custody::Symbol symbol, std::string c
 
 SeasonEvent trade_event(std::int64_t ts, std::uint32_t gameweek, custody::Symbol symbol,
                         exchange::Price price, exchange::Qty qty, custody::AccountId buyer,
-                        custody::AccountId seller, exchange::Side taker_side) {
+                        custody::AccountId seller, exchange::Side taker_side, custody::Cents fee,
+                        custody::Cents pool_diversion) {
     SeasonEvent event;
     event.type = SeasonEventType::Trade;
     event.ts = ts;
@@ -41,6 +42,10 @@ SeasonEvent trade_event(std::int64_t ts, std::uint32_t gameweek, custody::Symbol
     event.buyer_id = buyer;
     event.seller_id = seller;
     event.taker_side = taker_side;
+    // Only emitted when non-zero, so a an economy-off trade records
+    // no fee/diversion keys at all and stays byte-for-byte identical.
+    if (fee != 0) event.fee = fee;
+    if (pool_diversion != 0) event.pool_diversion = pool_diversion;
     return event;
 }
 
@@ -72,11 +77,14 @@ SeasonEvent match_result_event(std::int64_t ts, std::uint32_t gameweek, custody:
     return event;
 }
 
-SeasonEvent gameweek_boundary_event(std::int64_t ts, std::uint32_t gameweek) {
+SeasonEvent gameweek_boundary_event(std::int64_t ts, std::uint32_t gameweek,
+                                    custody::Cents pool_balance) {
     SeasonEvent event;
     event.type = SeasonEventType::GameweekBoundary;
     event.ts = ts;
     event.gameweek = gameweek;
+    // Only emitted when non-zero so an economy-off boundary records no key.
+    if (pool_balance != 0) event.pool_balance = pool_balance;
     return event;
 }
 

@@ -24,6 +24,19 @@ const fmtDelta = (cents) => (cents >= 0 ? "+" : "") + fmtMoney(cents);
 const fmtDate = (ts) => new Date(ts * 1000).toISOString().slice(0, 10);
 const el = (id) => document.getElementById(id);
 
+// Mirrors config/dividends.json + custody::dividend_per_share (D62: the
+// dashboard replays the tested C++ money rules). Cumulative on-pitch
+// "performance" == Σ of this over a club's results, the same input the C++
+// market-balance metric uses for the performance-vs-price scatter.
+const DIVIDEND_FORMULA = { win: 50, draw: 20, loss: 0, goal: 5, clean: 10 };
+function dividendPerShare(goalsFor, goalsAgainst) {
+  let dps = goalsFor > goalsAgainst ? DIVIDEND_FORMULA.win
+          : goalsFor === goalsAgainst ? DIVIDEND_FORMULA.draw : DIVIDEND_FORMULA.loss;
+  dps += DIVIDEND_FORMULA.goal * goalsFor;
+  if (goalsAgainst === 0) dps += DIVIDEND_FORMULA.clean;
+  return dps < 0 ? 0 : dps;
+}
+
 /* ---------- central state -------------------------------------------------- */
 
 const state = {
@@ -92,6 +105,9 @@ function project(upTo) {
   const boundaries = [];        // {gw,seq,ts}
   const netWorthSeries = new Map(); // id -> [{label,value}]
   const relegated = new Set();
+  const performance = new Map();     // symbol -> cumulative on-pitch performance score
+  const poolSeries = [];             // {gw,value}: dividend pool at each boundary
+  let pool = 0;                      // Phase 11 dividend pool (fees/diversion in, dividends out)
   let houseId = null;
 
   const acct = (id) => accounts.get(id);
@@ -128,10 +144,17 @@ function project(upTo) {
         break;
       case "trade": {
         const notional = e.price * e.qty;
-        acct(e.buyer).cash -= notional;
+        // Phase 11: each side pays the per-side fee; the house's IPO sale
+        // additionally diverts to the pool. Absent (undefined -> 0) on a
+        // pre-Phase-11 recording, so those replay exactly as before -- and this
+        // mirrors the tested C++ projection / real ledger to the cent.
+        const fee = e.fee || 0;
+        const diversion = e.pool_diversion || 0;
+        acct(e.buyer).cash -= notional + fee;
         hold(e.buyer, e.symbol, e.qty);
-        acct(e.seller).cash += notional;
+        acct(e.seller).cash += notional - fee - diversion;
         hold(e.seller, e.symbol, -e.qty);
+        pool += 2 * fee + diversion;
         acct(e.buyer).tradeCount += 1;
         if (e.seller !== e.buyer) acct(e.seller).tradeCount += 1;
         lastPrice.set(e.symbol, e.price);
@@ -142,6 +165,7 @@ function project(upTo) {
       case "dividend": {
         acct(e.account_id).cash += e.amount;
         acct(e.account_id).dividends += e.amount;
+        pool -= e.amount;  // longs draw from the pool; short pay-in-lieu (amount<0) tops it up
         dividends.push(e);
         if (!dps.has(e.gw)) dps.set(e.gw, new Map());
         dps.get(e.gw).set(e.symbol, e.per_share);
@@ -149,9 +173,14 @@ function project(upTo) {
       }
       case "match_result":
         results.push({ gw: e.gw, home: e.home, away: e.away, hs: e.home_goals, as: e.away_goals, ts: e.ts });
+        performance.set(e.home, (performance.get(e.home) || 0) + dividendPerShare(e.home_goals, e.away_goals));
+        performance.set(e.away, (performance.get(e.away) || 0) + dividendPerShare(e.away_goals, e.home_goals));
         break;
       case "gameweek_boundary": {
         boundaries.push({ gw: e.gw, seq: e.seq, ts: e.ts });
+        // The boundary snapshot is authoritative when present (economy on);
+        // otherwise fall back to the tracked running balance (0 when off).
+        poolSeries.push({ gw: e.gw, value: e.pool_balance !== undefined ? e.pool_balance : pool });
         for (const [id] of accounts) {
           if (!netWorthSeries.has(id)) netWorthSeries.set(id, []);
           netWorthSeries.get(id).push({ label: "GW" + e.gw, value: netWorth(id) });
@@ -188,7 +217,8 @@ function project(upTo) {
     b.netWorth - a.netWorth || a.name.localeCompare(b.name) || a.id - b.id);
 
   return { accounts, holdings, listings, listingOrder, lastPrice, priceSeries, trades,
-           results, dividends, dps, boundaries, netWorthSeries, relegated, houseId, leaderboard };
+           results, dividends, dps, boundaries, netWorthSeries, relegated, houseId, leaderboard,
+           performance, poolSeries, pool };
 }
 
 // Boundaries over the WHOLE log (not just up to the cursor): the scrub bar
@@ -246,6 +276,42 @@ function upsertLineChart(canvas, key, labels, data, opts = {}) {
   return chart;
 }
 
+function upsertScatterChart(canvas, key, points) {
+  const data = points.map((p) => ({ x: p.x, y: p.y }));
+  const labels = points.map((p) => p.symbol);
+  const existing = charts.get(key);
+  if (existing) {
+    existing.data.datasets[0].data = data;
+    existing.data.datasets[0].pointLabels = labels;
+    existing.update("none");
+    return existing;
+  }
+  const chart = new Chart(canvas, {
+    type: "scatter",
+    data: { datasets: [{ data, pointLabels: labels, backgroundColor: "#2ea043",
+                         pointRadius: 4, pointHoverRadius: 4 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      events: [],
+      plugins: {
+        legend: { display: false },
+        tooltip: { enabled: false },
+      },
+      scales: {
+        x: { title: { display: true, text: "performance", color: "#8b949e", font: { size: 10 } },
+             ticks: { color: "#8b949e", font: { size: 10 } }, grid: { color: "#21262d" } },
+        y: { title: { display: true, text: "price return %", color: "#8b949e", font: { size: 10 } },
+             ticks: { color: "#8b949e", font: { size: 10 }, callback: (v) => v + "%" },
+             grid: { color: "#21262d" } },
+      },
+    },
+  });
+  charts.set(key, chart);
+  return chart;
+}
+
 function downsample(series, maxPoints) {
   if (series.length <= maxPoints) return series;
   const step = series.length / maxPoints;
@@ -265,7 +331,42 @@ function render() {
   renderTape(view);
   renderClub(view);
   renderBot(view);
+  renderPool(view);
+  renderScatter(view);
   renderGameweek(view);
+}
+
+function renderPool(view) {
+  const headline = el("pool-headline");
+  if (view.poolSeries.length === 0) {
+    headline.textContent = "no closed economy in this recording";
+    upsertLineChart(el("pool-chart"), "pool", [], []);
+    return;
+  }
+  let lo = view.poolSeries[0].value, hi = view.poolSeries[0].value;
+  for (const p of view.poolSeries) { lo = Math.min(lo, p.value); hi = Math.max(hi, p.value); }
+  headline.textContent = `${fmtMoney(view.pool)} now · band [${fmtMoney(lo)}, ${fmtMoney(hi)}]`;
+  upsertLineChart(el("pool-chart"), "pool", view.poolSeries.map((p) => "GW" + p.gw),
+                  view.poolSeries.map((p) => p.value), { axes: true, color: "#8957e5", width: 1.5 });
+}
+
+function renderScatter(view) {
+  // One point per club: cumulative on-pitch performance (x) vs. price return
+  // since IPO (y). A positive slope means the market is pricing merit.
+  const points = [];
+  for (const symbol of view.listingOrder) {
+    const listing = view.listings.get(symbol);
+    if (!listing || !listing.open) continue;
+    const last = view.lastPrice.get(symbol) || 0;
+    points.push({
+      x: view.performance.get(symbol) || 0,
+      y: ((last - listing.open) / listing.open) * 100,
+      symbol,
+    });
+  }
+  const headline = el("scatter-headline");
+  headline.textContent = points.length > 0 ? `${points.length} clubs` : "no clubs yet";
+  upsertScatterChart(el("scatter-chart"), "scatter", points);
 }
 
 function renderScrub(view) {
