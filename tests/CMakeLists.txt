@@ -34,6 +34,7 @@ if(EXCHANGE_BUILD_SERVER)
     server/custody/test_attribution.cpp
     server/custody/test_listing_book.cpp
     server/custody/test_dividend_engine.cpp
+    server/custody/test_dividend_pool.cpp
     server/custody/test_margin_engine.cpp
     server/custody/test_liquidation_executor.cpp
     server/custody/test_config_loader.cpp
@@ -46,7 +47,8 @@ if(EXCHANGE_BUILD_SERVER)
     sim/test_market_maker.cpp
     observer/test_season_event_codec.cpp
     observer/test_season_recording.cpp
-    observer/test_projections.cpp)
+    observer/test_projections.cpp
+    observer/test_season_metrics.cpp)
 endif()
 
 # Slightly relaxed warnings for tests: Catch2 macros can trip -Wconversion in a
@@ -82,6 +84,7 @@ if(EXCHANGE_BUILD_SERVER)
     server/app/test_persistence_restart.cpp
     server/app/test_integration_brokerage.cpp
     server/sim/test_season_simulator.cpp
+    server/sim/test_market_balance_season.cpp
     server/sim/test_market_maker_season.cpp
     server/sim/test_season_observer.cpp
     server/sim/test_short_squeeze.cpp

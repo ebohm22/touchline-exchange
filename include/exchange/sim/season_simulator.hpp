@@ -30,13 +30,13 @@
 #include "exchange/sim/synthetic_world.hpp"
 #include "exchange/sim/valuation_model.hpp"
 
-// The Phase 7 orchestrator (plan 2.4): one SimulatedClock, one synthetic
+// The season orchestrator: one SimulatedClock, one synthetic
 // world, N broker bots, and the REAL Phase 1-6 stack in between -- a real
 // Application (engine, gateway, custody ledger, house, dividend scheduler),
 // fed simulated time and simulated results it cannot distinguish from
 // production input.
 //
-// Determinism (plan 3.4 / success criterion 2) comes from three disciplines:
+// Determinism comes from three disciplines:
 //   1. every random draw derives from the master seed (SeedTree);
 //   2. bots act in LOCK-STEP -- one action in flight at a time, in a fixed
 //      bot order, so per-symbol arrival order at the engine is a pure
@@ -53,8 +53,7 @@ namespace exchange::sim {
 // Ground truth captured straight from the live production machinery at a
 // recording boundary -- what the REAL ledger/leaderboard said at that exact
 // moment. The capstone test replays the recording's projections up to
-// `sequence` and requires equality (plan 2.6's cross-check: replay isn't just
-// internally consistent, it's correct).
+// `sequence` and requires equality.
 struct LedgerTruth {
     std::uint32_t gameweek = 0;
     bool after_relegation = false;
@@ -72,21 +71,37 @@ struct SeasonConfig {
 
     std::uint64_t seed = 42;
     std::size_t bot_count = 12;
-    std::optional<std::string> only_archetype;  // single-archetype sanity runs (plan 2.5)
+    std::optional<std::string> only_archetype;  // single-archetype sanity runs
+    // Population rebalance: the archetype cycle the fleet is
+    // built from. Empty (default) == the the prior cycle, so seasons without
+    // it reproduce byte for byte. balanced_archetype_cycle() is the phase's
+    // rebalanced mix; only_archetype still overrides either.
+    std::vector<std::string> archetype_cycle;
+
+    // Closed economy + cash distribution, both
+    // opt-in single-variable knobs. economy default (all-zero) reproduces the
+    // open economy exactly. When broker_cash_market_cap_fraction > 0, aggregate
+    // broker starting cash is set to that fraction of opening market cap (Σ
+    // opening_price × total_shares); when cash_lognormal_sigma > 0, each
+    // broker's cash is a seeded log-normal draw around that average (bounded,
+    // always positive) instead of the uniform amount.
+    custody::EconomyConfig economy;
+    double broker_cash_market_cap_fraction = 0.0;
+    double cash_lognormal_sigma = 0.0;
     std::uint32_t max_gameweeks = 0;            // 0 == the world's full season
     int pre_match_trading_days = 4;             // daily reassessment rounds before each lock
     int tape_lookback_rounds = 5;               // window for MarketObservation::recent_return
     std::size_t relegation_count = 3;
     std::size_t io_threads = 2;
     std::string db_path;      // "" == in-memory store
-    bool verbose = false;     // per-decision reasoning log (plan 4.2)
+    bool verbose = false;     // per-decision reasoning log
     std::ostream* log = nullptr;  // progress + reasoning sink; null == silent
 
-    // When set, a single always-on market maker (plan 2.1) quotes all
+    // When set, a single always-on market maker quotes all
     // symbols alongside the bot fleet, through the SAME gateway/custody path
-    // (plan 3.2 -- an ordinary client, no backdoor). nullopt == no MM, i.e.
+    // nullopt == no MM, i.e.
     // the plain bot-fleet-only behavior, so seasons without it reproduce byte
-    // for byte. The A/B headline test (plan 2.7) runs one seed with and without it.
+    // for byte. The A/B headline test runs one seed with and without it.
     std::optional<MarketMakerConfig> market_maker;
 
     // nullopt (default) == no margin system (shorting refused outright), so
@@ -122,13 +137,12 @@ struct GameweekStats {
     custody::Cents dividends = 0;    // cents credited at this gameweek's payout
     std::map<custody::Symbol, exchange::Price> closing_price;
     // Resting orders per symbol at the gameweek close (house + bots + MM), from
-    // the shadow books -- the degenerate-market health metric (plan 2.5).
+    // the shadow books -- the degenerate-market health metric.
     std::map<custody::Symbol, std::size_t> resting_orders;
 
     // Liquidity metrics, accumulated over EVERY trading round in the
     // gameweek (each round x symbol is one observation) -- the A/B evidence
-    // that the MM tightens spreads and keeps books two-sided (plan 2.7 /
-    // success criterion 2). Measured per round, NOT at the gameweek close: at
+    // that the MM tightens spreads and keeps books two-sided. Measured per round, NOT at the gameweek close: at
     // the close every symbol has just played, so the MM has pulled all its
     // quotes (POST_RESULT) and a close snapshot would miss its whole point.
     std::size_t two_sided_books = 0;    // (round,symbol) observations with both a bid and an ask
@@ -154,6 +168,14 @@ struct SeasonReport {
     std::int64_t total_volume = 0;
     custody::Cents total_dividends = 0;
     bool ledger_integrity_ok = false;
+
+    // closed-economy invariant:
+    // Σ(all account cash) + pool.balance stays exactly equal to the total
+    // initial cash allocation at every gameweek boundary. closed_economy is true
+    // iff pool-funded dividends ran; cash_conserved is checked only then (the
+    // open economy legitimately mints new money each gameweek).
+    bool closed_economy = false;
+    bool cash_conserved = true;
 
     // Present iff a market maker ran. Its P&L decomposition
     // (spread capture / inventory mark / adverse selection) is part of the
@@ -198,7 +220,7 @@ private:
         exchange::Side side;
     };
 
-    // The market maker as a harness participant (plan 2.1): its own gateway
+    // The market maker as a harness participant: its own gateway
     // session and account, its tracked ledger echo, and the decision engine.
     // The engine holds the strategy/risk/P&L; this shell holds the transport
     // and the shadow-book-side bookkeeping, exactly like a Bot does.
@@ -242,7 +264,7 @@ private:
     // --- setup ---
     void connect_and_sign_up_bots(unsigned short port);
     void connect_and_sign_up_mm(unsigned short port);  // no-op when disabled
-    void seed_market_maker();                            // opening IPO purchases (plan 3.1)
+    void seed_market_maker();                            // opening IPO purchases
     void connect_and_authenticate_liquidator(unsigned short port);  // no-op when disabled
 
     // --- the lock-step turn protocol ---
@@ -306,7 +328,8 @@ private:
     void deliver_results(std::uint32_t gameweek);
     void settle_gameweek_dividends(
         std::uint32_t gameweek, GameweekStats& stats,
-        const std::vector<std::map<custody::Symbol, custody::Shares>>& record_positions);
+        const std::vector<std::map<custody::Symbol, custody::Shares>>& record_positions,
+        custody::Cents pool_before);
     SeasonReport finalize(std::uint32_t gameweeks_played, std::vector<GameweekStats> per_gameweek);
     void shutdown();  // idempotent: close clients, stop the app, join the server
 
@@ -346,6 +369,12 @@ private:
     std::vector<custody::Fixture> fixtures_;
 
     std::int64_t tick_counter_ = 0;
+    // The closed-economy baseline captured once after all signups: Σ(all account
+    // cash) + pool at that instant. Every gameweek boundary must still equal it
+    // when pool-funded dividends run (fees/dividends only MOVE cash). Latched
+    // false on any divergence.
+    custody::Cents initial_system_cash_ = 0;
+    bool cash_conserved_ = true;
     GameweekStats* current_stats_ = nullptr;  // where record_trade accumulates
     std::uint32_t current_gameweek_ = 0;      // stamped onto recorded trade events
     // The market maker's record-date holdings, snapshotted at the gameweek lock

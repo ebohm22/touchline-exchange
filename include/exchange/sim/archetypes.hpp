@@ -14,11 +14,11 @@
 #include "exchange/sim/strategy_policy.hpp"
 #include "exchange/sim/valuation_model.hpp"
 
-// The strategy archetypes (plan 2.3): a small set of genuinely different
+// The strategy archetypes: a small set of genuinely different
 // behavioral models -- value, momentum, reversion, liquidity, fandom, and
 // matchup betting -- each a short heuristic rule, deliberately no cleverer
-// than it needs to be (plan 1.4/4.2). Bot fleets of any size are built by
-// instantiating these with per-bot randomized parameters (plan 3.5), never by
+// than it needs to be. Bot fleets of any size are built by
+// instantiating these with per-bot randomized parameters, never by
 // authoring N bespoke personalities.
 namespace exchange::sim {
 
@@ -114,7 +114,7 @@ private:
 // --- Biased fan: a fundamentalist whose beliefs are permanently skewed ------
 // The skew itself lives in BeliefParams::bias (evidence-immune); the policy
 // adds the behavioral half: a fan never sells the clubs they love. Guaranteed
-// persistent disagreement on a few symbols, all season (plan 2.3).
+// persistent disagreement on a few symbols, all season.
 class BiasedFanPolicy : public FundamentalistPolicy {
 public:
     BiasedFanPolicy(FundamentalistParams params, std::set<custody::Symbol> fan_clubs)
@@ -169,13 +169,12 @@ public:
 private:
     FixtureAwareParams params_;
     // Position baseline captured when a club enters the pre-match window; the
-    // policy trades back toward it after the match (plan 2.3's "reverts to a
-    // baseline view"). std::map: deterministic if ever iterated.
+    // policy trades back toward it after the match. std::map: deterministic if ever iterated.
     std::map<custody::Symbol, custody::Shares> baseline_;
     std::set<custody::Symbol> in_window_;
 };
 
-// --- Fleet building (plan 3.5) ----------------------------------------------
+// --- Fleet building ----------------------------------------------
 
 // Everything needed to run one bot: identity, its private seed, belief /
 // valuation parameters, and its strategy. The transport shell (sim_runner)
@@ -189,11 +188,21 @@ struct BotSpec {
     std::unique_ptr<StrategyPolicy> policy;
 };
 
+// The rebalanced population: fewer
+// momentum, more of the archetypes that push a price DOWN when it is overvalued
+// (fundamentalist -- now two-sided, contrarian, skeptic), and no permanently
+// long biased_fan distortion. The default cycle is unchanged, so a the prior behavior
+// season reproduces byte for byte; a run opts into this explicitly.
+const std::vector<std::string>& balanced_archetype_cycle();
+
 // Builds `count` bots by cycling the archetype set and randomizing every
 // bot's parameters from its own SeedTree stream. only_archetype restricts the
 // cycle to one archetype (the single-archetype sanity runs of plan 2.5).
+// archetype_cycle (non-null, non-empty) overrides the default cycle -- the
+// single-variable knob for the population rebalance A/B.
 std::vector<BotSpec> make_bot_fleet(std::size_t count, const std::vector<custody::ClubConfig>& clubs,
                                     const SeedTree& seeds,
-                                    const std::optional<std::string>& only_archetype = std::nullopt);
+                                    const std::optional<std::string>& only_archetype = std::nullopt,
+                                    const std::vector<std::string>* archetype_cycle = nullptr);
 
 }  // namespace exchange::sim

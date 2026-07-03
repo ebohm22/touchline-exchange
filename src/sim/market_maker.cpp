@@ -391,6 +391,11 @@ void PnlLedger::on_fill(const custody::Symbol& symbol, exchange::Side side, exch
 
 void PnlLedger::on_dividend(custody::Cents amount) { dividends_ += amount; }
 
+void PnlLedger::on_fee(custody::Cents amount) {
+    cash_flow_ -= amount;
+    realized_ -= amount;
+}
+
 namespace {
 // A single marked fill's signed exposure to informed flow: a buy that later
 // trades below its price, or a sell that later trades above, was picked off.
@@ -568,9 +573,11 @@ void MarketMakerEngine::on_order_placed(const custody::Symbol& symbol, exchange:
 
 void MarketMakerEngine::on_dividend(custody::Cents amount) { pnl_.on_dividend(amount); }
 
+void MarketMakerEngine::on_fee(custody::Cents amount) { pnl_.on_fee(amount); }
+
 bool MarketMakerEngine::adverse_marked(const custody::Symbol& symbol, std::int64_t now) const {
     // A fill is at risk of adverse selection exactly when the MM is at an
-    // informational DISADVANTAGE (plan 2.6). In this world beliefs are strictly
+    // informational DISADVANTAGE. In this world beliefs are strictly
     // isolated, so nobody has an edge BEFORE a result -- the disadvantage is the
     // window AFTER the whistle, when result-informed bots trade but the MM's
     // fair value (EWMA) has not yet absorbed the new level. That is the

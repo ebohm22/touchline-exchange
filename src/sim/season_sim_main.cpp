@@ -19,6 +19,7 @@
 // to a humanly watchable speed (presentation only -- 0, the default, changes
 // nothing).
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -32,8 +33,11 @@
 #include <thread>
 
 #include "exchange/custody/config_loader.hpp"
+#include "exchange/observer/projections.hpp"
+#include "exchange/observer/season_metrics.hpp"
 #include "exchange/observer/season_recording.hpp"
 #include "exchange/server/observer/observer_server.hpp"
+#include "exchange/sim/archetypes.hpp"
 #include "exchange/sim/market_maker.hpp"
 #include "exchange/sim/season_simulator.hpp"
 
@@ -45,6 +49,8 @@ void usage() {
                  "                  [--csv path] [--record path] [--observer-port N] [--pace-ms N]\n"
                  "                  [--mm] [--mm-config path] [--mm-naive]\n"
                  "                  [--margin] [--margin-config path]\n"
+                 "                  [--economy] [--economy-config path] [--balanced]\n"
+                 "                  [--cash-fraction F] [--cash-sigma S] [--metrics]\n"
                  "                  [--verbose] [--quiet]\n";
 }
 
@@ -68,7 +74,7 @@ int main(int argc, char** argv) {
     // Market maker: --mm turns it on with built-in defaults;
     // --mm-config loads tuned parameters from committed JSON; --mm-naive runs
     // the deliberate always-tight baseline (windows off) for the
-    // adverse-selection A/B comparison (plan 2.7 / success criterion 3).
+    // adverse-selection A/B comparison.
     bool enable_mm = false;
     bool mm_naive = false;
     std::string mm_config_path;
@@ -78,6 +84,17 @@ int main(int argc, char** argv) {
     // committed JSON, same pattern as --mm-config.
     bool enable_margin = false;
     std::string margin_config_path;
+    // --economy turns on the closed economy (transaction fee + IPO
+    // diversion funding a pool-funded dividend) with built-in defaults;
+    // --economy-config loads tuned bps from JSON. --balanced swaps in the
+    // rebalanced archetype population; --cash-fraction / --cash-sigma set the
+    // starting-cash distribution; --metrics prints the Section 1 diagnostics.
+    bool enable_economy = false;
+    std::string economy_config_path;
+    bool balanced_archetypes = false;
+    double cash_fraction = 0.0;
+    double cash_sigma = 0.0;
+    bool show_metrics = false;
     config.bot_count = 20;
     // The sim's default economy: a higher divisor than production's 50 keeps
     // the house's IPO overhang small relative to a 20-bot fleet's wealth, so
@@ -135,6 +152,19 @@ int main(int argc, char** argv) {
         } else if (arg == "--margin-config") {
             margin_config_path = next("--margin-config");
             enable_margin = true;
+        } else if (arg == "--economy") {
+            enable_economy = true;
+        } else if (arg == "--economy-config") {
+            economy_config_path = next("--economy-config");
+            enable_economy = true;
+        } else if (arg == "--balanced") {
+            balanced_archetypes = true;
+        } else if (arg == "--cash-fraction") {
+            cash_fraction = std::stod(next("--cash-fraction"));
+        } else if (arg == "--cash-sigma") {
+            cash_sigma = std::stod(next("--cash-sigma"));
+        } else if (arg == "--metrics") {
+            show_metrics = true;
         } else if (arg == "--verbose") {
             config.verbose = true;
         } else if (arg == "--quiet") {
@@ -173,10 +203,32 @@ int main(int argc, char** argv) {
             }
         }
 
-        // The observer stack (plan 2.3): one recording, appended by the
+        // Closed economy. Built-in defaults match
+        // config/economy.json: 0.20% per-side fee, 30% IPO diversion, pool-funded.
+        if (enable_economy) {
+            if (economy_config_path.empty()) {
+                config.economy.transaction_fee_bps = 20;
+                config.economy.ipo_proceeds_pool_bps = 3000;
+                config.economy.pool_funded_dividends = true;
+            } else {
+                config.economy = exchange::custody::load_economy_config(economy_config_path);
+            }
+            if (!quiet) {
+                std::cout << "closed economy: enabled"
+                          << (economy_config_path.empty() ? " with default config"
+                                                          : " from " + economy_config_path)
+                          << " (fee " << config.economy.transaction_fee_bps << "bps, ipo "
+                          << config.economy.ipo_proceeds_pool_bps << "bps)\n";
+            }
+        }
+        if (balanced_archetypes) config.archetype_cycle = exchange::sim::balanced_archetype_cycle();
+        config.broker_cash_market_cap_fraction = cash_fraction;
+        config.cash_lognormal_sigma = cash_sigma;
+
+        // The observer stack: one recording, appended by the
         // harness, optionally written through to disk and/or served live.
         exchange::observer::SeasonRecording recording;
-        if (!record_path.empty() || serve_observer) config.recording = &recording;
+        if (!record_path.empty() || serve_observer || show_metrics) config.recording = &recording;
         if (!record_path.empty() && !recording.open_jsonl_sink(record_path)) {
             std::cerr << "season_sim: cannot open --record file " << record_path << "\n";
             return 1;
@@ -211,6 +263,24 @@ int main(int argc, char** argv) {
         const exchange::sim::SeasonReport report = simulator.run();
 
         std::cout << "\n" << report.canonical();
+
+        // Market-balance diagnostics: computed from the same recording
+        // the dashboard renders, so the CLI number is the dashboard number.
+        if (show_metrics && config.recording != nullptr) {
+            const auto metrics = exchange::observer::compute_market_balance(
+                recording, config.dividend_formula, recording.latest_sequence());
+            std::cout << "\n" << metrics.summary();
+            const auto pool = exchange::observer::pool_history(recording, recording.latest_sequence());
+            if (!pool.empty()) {
+                exchange::custody::Cents lo = pool.front().balance, hi = pool.front().balance;
+                for (const auto& p : pool) {
+                    lo = std::min(lo, p.balance);
+                    hi = std::max(hi, p.balance);
+                }
+                std::cout << "  dividend pool range over season: [" << lo << ", " << hi << "], final "
+                          << pool.back().balance << "\n";
+            }
+        }
 
         if (!csv_path.empty()) {
             std::ofstream csv(csv_path);

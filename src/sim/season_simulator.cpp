@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <random>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -25,6 +27,11 @@ constexpr std::int64_t kPastPayoutOffsetS = 27 * 3600;
 
 std::string side_name(exchange::Side side) { return side == exchange::Side::Buy ? "buy" : "sell"; }
 
+// A distinct seed stream for the cash-distribution draws, so choosing a
+// log-normal distribution never perturbs the world/bot streams (same discipline
+// as the policy stream tag).
+constexpr std::uint64_t kCashStream = 0xCA'54'D1'57'CA'54'D1'57ull;
+
 server::app::ApplicationConfig make_app_config(const SeasonConfig& config) {
     server::app::ApplicationConfig app;
     app.server.port = 0;                // all OS-assigned: parallel test runs never collide
@@ -36,6 +43,42 @@ server::app::ApplicationConfig make_app_config(const SeasonConfig& config) {
     app.listing = config.listing;
     app.dividend_formula = config.dividend_formula;
     app.margin = config.margin;
+    app.economy = config.economy;
+
+    // cash distribution. Both knobs default off, leaving the
+    // uniform listing.starting_cash untouched -- so a season without them
+    // reproduces byte for byte.
+    if (config.broker_cash_market_cap_fraction > 0.0 && config.bot_count > 0) {
+        // Aggregate broker cash = fraction x opening market cap, split evenly for
+        // the per-broker average -- targeting the "more dollars than share supply"
+        // imbalance directly rather than shrinking everyone by a round number.
+        custody::Cents market_cap = 0;
+        for (const auto& club : config.clubs) {
+            market_cap += custody::notional_cents(custody::opening_price(club, config.listing),
+                                                  custody::total_shares(club, config.listing));
+        }
+        const double total_broker_cash = config.broker_cash_market_cap_fraction *
+                                         static_cast<double>(market_cap);
+        const auto avg = static_cast<custody::Cents>(
+            std::llround(total_broker_cash / static_cast<double>(config.bot_count)));
+        app.listing.starting_cash = std::max<custody::Cents>(1, avg);
+    }
+    if (config.cash_lognormal_sigma > 0.0 && config.bot_count > 0) {
+        // A bounded, always-positive per-broker draw centered so its MEAN is the
+        // (uniform) average above: exp(sigma*Z - sigma^2/2) has mean 1. Only the
+        // bots get a schedule; the MM (signing up after them) keeps the uniform
+        // amount, so its seeded inventory purchase is unchanged.
+        const double avg = static_cast<double>(app.listing.starting_cash);
+        const double sigma = config.cash_lognormal_sigma;
+        std::mt19937_64 rng(splitmix64(config.seed ^ kCashStream));
+        std::normal_distribution<double> z(0.0, 1.0);
+        app.broker_cash_schedule.reserve(config.bot_count);
+        for (std::size_t i = 0; i < config.bot_count; ++i) {
+            const double draw = avg * std::exp(sigma * z(rng) - 0.5 * sigma * sigma);
+            app.broker_cash_schedule.push_back(
+                std::max<custody::Cents>(1, static_cast<custody::Cents>(std::llround(draw))));
+        }
+    }
     return app;
 }
 
@@ -69,8 +112,10 @@ SeasonSimulator::SeasonSimulator(SeasonConfig config)
 }
 
 void SeasonSimulator::connect_and_sign_up_bots(unsigned short port) {
+    const std::vector<std::string>* cycle =
+        config_.archetype_cycle.empty() ? nullptr : &config_.archetype_cycle;
     std::vector<BotSpec> fleet =
-        make_bot_fleet(config_.bot_count, config_.clubs, seeds_, config_.only_archetype);
+        make_bot_fleet(config_.bot_count, config_.clubs, seeds_, config_.only_archetype, cycle);
     bots_.reserve(fleet.size());
     for (auto& spec : fleet) {
         Bot bot{
@@ -216,7 +261,7 @@ AccountView SeasonSimulator::build_account_view(const Bot& bot) const {
     // without immediately breaching initial margin -- computed from the REAL
     // ledger (not the harness's own tracked view), same formula the gateway's
     // own try_reserve_sell uses, so the bot doesn't spam margin-rejected
-    // orders (plan §4). Absent entirely when margin isn't
+    // orders. Absent entirely when margin isn't
     // configured, reproducing never-short behavior exactly.
     if (config_.margin) {
         for (const auto& club : config_.clubs) {
@@ -266,7 +311,7 @@ void SeasonSimulator::trading_round(std::uint32_t gameweek, bool reacting_to_res
         }
     }
 
-    // Liquidity snapshot of the settled book at this round's end (plan 2.7):
+    // Liquidity snapshot of the settled book at this round's end:
     // one observation per symbol, accumulated across every round so the season
     // metrics reflect the MM's active quoting, not just the post-result close.
     if (current_stats_ != nullptr) {
@@ -302,7 +347,7 @@ std::vector<custody::Symbol> SeasonSimulator::take_turn(std::size_t bot_index, c
     Decision decision = bot.spec.policy->decide(ctx, observations, view, bot.policy_rng);
 
     // Symbols this turn touched (a submitted order or a cancel), so the market
-    // maker reacts to exactly the books that changed (plan 2.2 event-driven).
+    // maker reacts to exactly the books that changed.
     std::set<custody::Symbol> touched;
     if (!decision.cancels.empty()) {
         for (exchange::OrderId id : decision.cancels) {
@@ -468,8 +513,7 @@ void SeasonSimulator::execute_order(std::size_t bot_index, const OrderIntent& in
         if (!self_trade) {
             if (fill.maker_owner == kMarketMakerOwner) {
                 // A bot lifted/hit the market maker's resting quote: drain the
-                // MM's own maker-side frame (plan 3.2 -- it is an ordinary
-                // client, its fills arrive on its own socket like any maker).
+                // MM's own maker-side frame.
                 read_mm_maker_fill(fill.maker_id, order_id, fill.price, fill.qty, fill.maker_exhausted);
             } else if (fill.maker_owner == kLiquidatorOwner) {
                 throw std::runtime_error(
@@ -525,17 +569,40 @@ void SeasonSimulator::record_trade(const custody::Symbol& symbol, exchange::Pric
     // short in this symbol -- MarginEngine's own event-driven contract (never
     // polling), fed the harness's real simulated-clock reading, not wall time.
     if (app_.margin_engine() != nullptr) app_.margin_engine()->on_price_update(symbol, price, clock_.now());
+
+    // Both sides of this fill are already verified: the taker frame was read
+    // and matched against the shadow book above, and the maker is the shadow
+    // book's predicted owner (its own frame is read before the next action).
+    const custody::AccountId maker = account_of_owner(maker_owner);
+    const custody::AccountId buyer = taker_side == exchange::Side::Buy ? taker_account : maker;
+    const custody::AccountId seller = taker_side == exchange::Side::Buy ? maker : taker_account;
+    // The per-side transaction fee + (house sells only) the IPO
+    // diversion, computed with the SAME bps math the real ledger charged --
+    // unconditionally, NOT just when recording, since the server-side ledger
+    // deducts this fee on every fill regardless of whether the harness is
+    // recording. Both 0 when the economy is off, so nothing below fires.
+    const custody::Cents proceeds = custody::notional_cents(price, qty);
+    const custody::Cents fee = custody::bps_amount(proceeds, config_.economy.transaction_fee_bps);
+    const custody::Cents diversion =
+        seller == custody::HOUSE_ACCOUNT
+            ? custody::bps_amount(proceeds, config_.economy.ipo_proceeds_pool_bps)
+            : 0;
+
+    // The MM pays the fee on whichever side it's on, exactly like any other
+    // account -- deliberately not exempted, even though it generates the most
+    // volume. Its own P&L engine must be told, or its independent
+    // expected_cash() invariant check diverges from the real ledger and the
+    // season aborts.
+    if (mm_ && fee != 0) {
+        if (buyer == mm_->account_id || seller == mm_->account_id) mm_->engine->on_fee(fee);
+    }
+
     if (config_.recording != nullptr) {
-        // Both sides of this fill are already verified: the taker frame was
-        // read and matched against the shadow book above, and the maker is
-        // the shadow book's predicted owner (its own frame is read before the
-        // next action). The observer view deliberately names both accounts --
-        // that elevated access is this feed's whole point (plan 1.2 / 3.1).
-        const custody::AccountId maker = account_of_owner(maker_owner);
-        const custody::AccountId buyer = taker_side == exchange::Side::Buy ? taker_account : maker;
-        const custody::AccountId seller = taker_side == exchange::Side::Buy ? maker : taker_account;
+        // The observer view deliberately names both accounts -- that elevated
+        // access is this feed's whole point.
         config_.recording->append(observer::trade_event(clock_.now(), current_gameweek_, symbol,
-                                                        price, qty, buyer, seller, taker_side));
+                                                        price, qty, buyer, seller, taker_side, fee,
+                                                        diversion));
     }
 }
 
@@ -745,8 +812,7 @@ void SeasonSimulator::sync_target_portfolio(custody::AccountId account) {
 void SeasonSimulator::seed_market_maker() {
     if (!mm_) return;
     // The opening two-sided-liquidity provider buys its inventory from the same
-    // IPO ask a broker would (plan 3.1: no shorting exemption -- it starts long
-    // and glides its target down as the primary market distributes out).
+    // IPO ask a broker would.
     std::vector<custody::Symbol> all;
     all.reserve(config_.clubs.size());
     for (const auto& club : config_.clubs) all.push_back(club.symbol);
@@ -953,67 +1019,109 @@ void SeasonSimulator::deliver_results(std::uint32_t gameweek) {
         for (Bot& bot : bots_) bot.beliefs.update_from_result(*fixture, result);
         // The MM reads only the PUBLIC result (which clubs played, who they
         // are) to drive its match-window state machine -- never the score's
-        // meaning, and never any ground truth (plan 3.3).
+        // meaning, and never any ground truth.
         if (mm_ && result.final) mm_->engine->on_result(fixture->home, fixture->away);
     }
 }
 
 void SeasonSimulator::settle_gameweek_dividends(std::uint32_t gameweek, GameweekStats& stats,
                                                 const std::vector<std::map<custody::Symbol, custody::Shares>>&
-                                                    record_positions) {
+                                                    record_positions,
+                                                custody::Cents pool_before) {
     // An INDEPENDENT dividend oracle: per-share amounts recomputed here from
-    // the public results and the formula config (not by calling the engine's
-    // own dividend_per_share), applied to the record-date holdings the harness
-    // tracked at lock time. Any mismatch with what the real engine credited
-    // fails the season -- dividend correctness is checked continuously.
+    // the public results and the formula config (via the shared
+    // custody::dividend_per_share, not the engine's own member), applied to the
+    // record-date holdings the harness tracked at lock time. Any mismatch with
+    // what the real engine credited fails the season -- dividend correctness is
+    // checked continuously.
     std::map<custody::Symbol, custody::Cents> dps;
     for (const custody::MatchResult& result : world_.results(gameweek)) {
         const auto fixture = std::find_if(fixtures_.begin(), fixtures_.end(), [&](const custody::Fixture& f) {
             return f.fixture_id == result.fixture_id;
         });
         if (fixture == fixtures_.end() || !result.final) continue;
-        auto per_share = [&](int goals_for, int goals_against) {
-            const custody::DividendFormula& f = config_.dividend_formula;
-            custody::Cents amount = goals_for > goals_against  ? f.win_base
-                                    : goals_for == goals_against ? f.draw_base
-                                                                 : f.loss_base;
-            amount += f.goal_bonus * static_cast<custody::Cents>(goals_for);
-            if (goals_against == 0) amount += f.clean_sheet_bonus;
-            return amount < 0 ? 0 : amount;
-        };
-        dps[fixture->home] = per_share(result.home_goals, result.away_goals);
-        dps[fixture->away] = per_share(result.away_goals, result.home_goals);
+        dps[fixture->home] = custody::dividend_per_share(config_.dividend_formula, result.home_goals,
+                                                         result.away_goals);
+        dps[fixture->away] = custody::dividend_per_share(config_.dividend_formula, result.away_goals,
+                                                         result.home_goals);
     }
 
-    for (std::size_t i = 0; i < bots_.size(); ++i) {
-        Bot& bot = bots_[i];
-        custody::Cents expected = 0;
-        for (const auto& [symbol, qty] : record_positions[i]) {
-            auto it = dps.find(symbol);
-            if (it != dps.end()) expected += it->second * qty;
+    // The closed-economy oracle mirrors DividendEngine::pay exactly: collect
+    // every broker's short pay-in-lieu into the pool first (raising the balance
+    // it will read), then pay longs from it -- in full if it covers the bill,
+    // else a per-row pro-rata haircut floored the same way. Globals are summed
+    // over ALL brokers (bots + MM) because the real engine's pool serves them
+    // together. In the open economy every row is paid in full (no pool).
+    const bool pool_funded = config_.economy.pool_funded_dividends;
+    custody::Cents total_short_collected = 0;
+    custody::Cents total_long_owed = 0;
+    auto accumulate = [&](const std::map<custody::Symbol, custody::Shares>& positions) {
+        for (const auto& [symbol, qty] : positions) {
+            const auto it = dps.find(symbol);
+            if (it == dps.end() || it->second <= 0) continue;
+            const custody::Cents notional = custody::notional_cents(it->second, qty);
+            if (qty < 0) {
+                total_short_collected += -notional;
+            } else if (qty > 0) {
+                total_long_owed += notional;
+            }
         }
-        const custody::Cents before = bot.cash;
-        sync_portfolio(bot);
-        const custody::Cents credited = bot.cash - before;
+    };
+    if (pool_funded) {
+        for (const auto& positions : record_positions) accumulate(positions);
+        if (mm_) accumulate(mm_record_positions_);
+    }
+    const custody::Cents pool_after_shorts = pool_before + total_short_collected;
+    const bool pay_full = total_long_owed <= pool_after_shorts;
+
+    // The exact amount the engine moved for one record-date row (0 for a
+    // zero-rate symbol; the full pay-in-lieu for a short; the full or
+    // haircut amount for a long).
+    auto paid_for = [&](custody::Cents dps_value, custody::Shares qty) -> custody::Cents {
+        if (dps_value <= 0) return 0;
+        const custody::Cents notional = custody::notional_cents(dps_value, qty);
+        if (qty < 0 || !pool_funded || pay_full) return notional;
+        return static_cast<custody::Cents>(static_cast<__int128>(notional) * pool_after_shorts /
+                                           total_long_owed);
+    };
+
+    auto verify_and_record = [&](const std::map<custody::Symbol, custody::Shares>& positions,
+                                 custody::Cents credited, custody::AccountId account,
+                                 const std::string& who) {
+        custody::Cents expected = 0;
+        for (const auto& [symbol, qty] : positions) {
+            const auto it = dps.find(symbol);
+            if (it != dps.end()) expected += paid_for(it->second, qty);
+        }
         if (credited != expected) {
-            throw std::runtime_error("sim: dividend mismatch for " + bot.spec.name + " gw" +
+            throw std::runtime_error("sim: dividend mismatch for " + who + " gw" +
                                      std::to_string(gameweek) + ": engine credited " +
                                      std::to_string(credited) + ", oracle expected " +
                                      std::to_string(expected));
         }
         if (config_.recording != nullptr) {
-            // Recorded only AFTER the oracle check above passed, so every
-            // dividend event mirrors cents the real engine verifiably paid.
-            // Zero-rate symbols are skipped exactly like the engine skips a
-            // zero credit. record_positions is an ordered map: deterministic.
-            for (const auto& [symbol, qty] : record_positions[i]) {
+            // Recorded only AFTER the oracle check above passed, with the ACTUAL
+            // amount moved (haircut included), so every dividend event mirrors
+            // cents the real engine verifiably paid and the observer projections
+            // reconcile to the ledger. record_positions is an ordered map:
+            // deterministic.
+            for (const auto& [symbol, qty] : positions) {
                 const auto it = dps.find(symbol);
                 if (it == dps.end() || it->second <= 0) continue;
-                config_.recording->append(observer::dividend_event(
-                    clock_.now(), gameweek, bot.account_id, symbol, it->second, qty,
-                    custody::notional_cents(it->second, qty)));
+                const custody::Cents amount = paid_for(it->second, qty);
+                if (amount == 0) continue;
+                config_.recording->append(observer::dividend_event(clock_.now(), gameweek, account,
+                                                                   symbol, it->second, qty, amount));
             }
         }
+    };
+
+    for (std::size_t i = 0; i < bots_.size(); ++i) {
+        Bot& bot = bots_[i];
+        const custody::Cents before = bot.cash;
+        sync_portfolio(bot);
+        const custody::Cents credited = bot.cash - before;
+        verify_and_record(record_positions[i], credited, bot.account_id, bot.spec.name);
         stats.dividends += credited;
     }
 
@@ -1021,30 +1129,11 @@ void SeasonSimulator::settle_gameweek_dividends(std::uint32_t gameweek, Gameweek
     // earns dividends like anyone else -- verified against the same oracle and
     // fed to its engine so its P&L (2.6) and cash reconciliation stay exact.
     if (mm_) {
-        custody::Cents expected = 0;
-        for (const auto& [symbol, qty] : mm_record_positions_) {
-            auto it = dps.find(symbol);
-            if (it != dps.end()) expected += it->second * qty;
-        }
         const custody::Cents before = mm_->cash;
         mm_sync_portfolio();
         const custody::Cents credited = mm_->cash - before;
-        if (credited != expected) {
-            throw std::runtime_error("sim: dividend mismatch for MarketMaker gw" +
-                                     std::to_string(gameweek) + ": engine credited " +
-                                     std::to_string(credited) + ", oracle expected " +
-                                     std::to_string(expected));
-        }
+        verify_and_record(mm_record_positions_, credited, mm_->account_id, "MarketMaker");
         mm_->engine->on_dividend(credited);
-        if (config_.recording != nullptr) {
-            for (const auto& [symbol, qty] : mm_record_positions_) {
-                const auto it = dps.find(symbol);
-                if (it == dps.end() || it->second <= 0) continue;
-                config_.recording->append(observer::dividend_event(
-                    clock_.now(), gameweek, mm_->account_id, symbol, it->second, qty,
-                    custody::notional_cents(it->second, qty)));
-            }
-        }
         stats.dividends += credited;
     }
 }
@@ -1056,12 +1145,17 @@ SeasonReport SeasonSimulator::run() {
         connect_and_sign_up_bots(app_.server().order_entry_ws_port());
         // The market maker signs up AFTER the bots (so bot account ids are the
         // same with or without it) and buys its opening inventory before any
-        // gameweek trades (plan 3.1).
+        // gameweek trades.
         connect_and_sign_up_mm(app_.server().order_entry_ws_port());
         seed_market_maker();
         // The liquidator authenticates last (its reserved account is never a
         // broker, so this doesn't perturb bot/MM account ids either way).
         connect_and_authenticate_liquidator(app_.server().order_entry_ws_port());
+
+        // The closed-economy baseline: total system cash right after funding, once
+        // the seed IPO buys (conserving: cash moves buyer->house->pool) are done.
+        // Every gameweek boundary must still equal this when pool-funded.
+        initial_system_cash_ = app_.ledger().total_system_cash();
 
         const std::uint32_t last_gw =
             config_.max_gameweeks == 0 ? world_.total_gameweeks()
@@ -1075,8 +1169,7 @@ SeasonReport SeasonSimulator::run() {
             current_gameweek_ = gw;
             const std::int64_t kickoff = kickoff_of(gw);
 
-            // Daily reassessment rounds before the gameweek locks (plan 2.4:
-            // the book must not go dead between news).
+            // Daily reassessment rounds before the gameweek locks.
             for (int day = config_.pre_match_trading_days; day >= 1; --day) {
                 clock_.advance_to(kickoff - static_cast<std::int64_t>(day) * 86'400);
                 trading_round(gw, /*reacting_to_results=*/false);
@@ -1097,20 +1190,35 @@ SeasonReport SeasonSimulator::run() {
             deliver_results(gw);
             trading_round(gw, /*reacting_to_results=*/true);
 
-            // Payout, then verify every credited cent against the oracle.
+            // Payout, then verify every credited cent against the oracle. The
+            // pool balance is read BEFORE the payout tick: the closed-economy
+            // oracle reconstructs the engine's haircut from it plus this
+            // gameweek's short collections (see settle_gameweek_dividends).
             clock_.advance_to(kickoff + kPastPayoutOffsetS);
+            const custody::Cents pool_before = app_.ledger().dividend_pool_balance();
             app_.scheduler().tick();
-            settle_gameweek_dividends(gw, stats, record_positions);
+            settle_gameweek_dividends(gw, stats, record_positions, pool_before);
             // A dividend debit can itself push a short holder into breach
             // (2.5) -- act on it now rather than waiting for the next
             // gameweek's first trading round.
             process_liquidations();
 
-            // The scrub bar's natural stop (plan 2.1): gameweek N is fully
+            // The scrub bar's natural stop: gameweek N is fully
             // settled -- results delivered, every dividend paid and verified.
             if (config_.recording != nullptr) {
-                config_.recording->append(observer::gameweek_boundary_event(clock_.now(), gw));
+                config_.recording->append(observer::gameweek_boundary_event(
+                    clock_.now(), gw, app_.ledger().dividend_pool_balance()));
                 capture_ledger_truth(gw, /*after_relegation=*/false);
+            }
+
+            // The closed-economy invariant:
+            // Σ(all account cash) + pool is conserved through every fee and
+            // dividend, so at each settled gameweek it must still equal the
+            // baseline. Checked only in the closed economy (the open economy
+            // mints unfunded dividend money each gameweek by design).
+            if (config_.economy.pool_funded_dividends &&
+                app_.ledger().total_system_cash() != initial_system_cash_) {
+                cash_conserved_ = false;
             }
 
             stats.closing_price = last_trade_;
@@ -1136,6 +1244,8 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
     report.seed = config_.seed;
     report.gameweeks_played = gameweeks_played;
     report.per_gameweek = std::move(per_gameweek);
+    report.closed_economy = config_.economy.pool_funded_dividends;
+    report.cash_conserved = cash_conserved_;
 
     // The final table and the relegation set come from PUBLIC results only.
     std::vector<custody::MatchResult> all_results;
@@ -1153,7 +1263,7 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
 
     // The standing invariant, checked at the end of trading and BEFORE
     // relegation settlement -- the write-off deliberately retires relegated
-    // shares without touching issuance (D51), so those symbols stop balancing
+    // shares without touching issuance, so those symbols stop balancing
     // by design once settled.
     report.ledger_integrity_ok = app_.ledger().integrity_ok();
 
@@ -1165,7 +1275,7 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
         report.ledger_integrity_ok = false;
     }
 
-    // The market maker's P&L (plan 2.6), captured at the SAME pre-settlement
+    // The market maker's P&L, captured at the SAME pre-settlement
     // marks the identity below is proven against: session P&L (realized spread
     // + inventory mark + dividends) reconciles exactly to net worth minus
     // starting cash, so "how much money" always decomposes into "where from".
@@ -1302,7 +1412,7 @@ std::string SeasonReport::canonical() const {
     }
     out << "totals: trades=" << total_trades << " volume=" << total_volume
         << " dividends=" << total_dividends << " integrity=" << (ledger_integrity_ok ? "ok" : "BROKEN")
-        << "\n";
+        << " economy=" << (closed_economy ? (cash_conserved ? "conserved" : "BROKEN") : "open") << "\n";
     if (market_maker) out << market_maker->canonical();
     return out.str();
 }

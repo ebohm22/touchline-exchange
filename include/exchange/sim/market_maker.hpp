@@ -15,18 +15,16 @@
 #include "exchange/sim/strategy_policy.hpp"
 #include "exchange/types.hpp"
 
-// The market maker (plan 2.1) -- one always-on liquidity provider
+// The market maker -- one always-on liquidity provider
 // quoting a bid and an ask on every listed symbol, earning the spread,
 // managing inventory risk, and defending itself around match-result
 // information shocks.
 //
 // Everything here is the DECISION core: pure computation over public market
 // data (tape prints, top-of-book aggregates, the fixture calendar) plus the
-// MM's own account state -- no Asio, no Boost, no ground truth (plan 3.3: the
-// same belief-isolation rule as every bot; its edge is speed and
-// discipline, not better data). The transport shell lives in the season
+// MM's own account state -- no Asio, no Boost, no ground truth. The transport shell lives in the season
 // harness, which drives this engine in lock-step exactly as it drives the
-// bot fleet -- the MM is an ordinary gateway client (plan 3.2).
+// bot fleet -- the MM is an ordinary gateway client.
 //
 // Design tenets carried from the plan:
 //   - Risk limits are constitutive, not decorative (3.4): the kill switch and
@@ -39,7 +37,7 @@
 //     input/output tests need no scaffolding.
 namespace exchange::sim {
 
-// --- configuration (plan 3.5: all knobs, no magic numbers in code) -----------
+// --- configuration -----------
 
 struct MarketMakerConfig {
     // Fair value: EWMA of tape prints, blended per query with the visible
@@ -104,7 +102,7 @@ struct MarketMakerConfig {
 // malformed content; absent keys keep their defaults.
 MarketMakerConfig load_market_maker_config(const std::string& path);
 
-// --- the match-window state machine (plan 2.3) -------------------------------
+// --- the match-window state machine -------------------------------
 
 enum class QuoteWindowState { Normal, PreMatch, InMatch, PostResult };
 
@@ -161,7 +159,7 @@ struct LiveQuote {
 exchange::Price other_best_bid(const QuoteObservation& obs, const std::optional<LiveQuote>& own_bid);
 exchange::Price other_best_ask(const QuoteObservation& obs, const std::optional<LiveQuote>& own_ask);
 
-// --- fair value (plan 2.2 / 1.2) ---------------------------------------------
+// --- fair value ---------------------------------------------
 
 // EWMA of tape prints, blended at query time with the book midpoint where
 // both touches are visibly not the MM's own quotes. The self-reference guard
@@ -186,7 +184,7 @@ private:
     std::map<custody::Symbol, double> ewma_;
 };
 
-// --- quoting policy (plan 2.2, pure -- 2.7's first test) ---------------------
+// --- quoting policy ---------------------
 
 struct Quote {
     exchange::Price price = 0;
@@ -224,7 +222,7 @@ DesiredQuotes desired_quotes(const MarketMakerConfig& config, exchange::Price fa
                              custody::Shares sellable, custody::Cents gross_headroom,
                              exchange::Price visible_other_bid, exchange::Price visible_other_ask);
 
-// --- the order manager (plan 2.1's emphasized piece) --------------------------
+// --- the order manager --------------------------
 
 // Tracks the MM's live resting orders (at most one per side per symbol) and
 // diffs desired against actual into the MINIMAL cancel/replace set: a quote
@@ -275,7 +273,7 @@ private:
     std::map<custody::Symbol, Slots> slots_;  // ordered: deterministic iteration
 };
 
-// --- P&L accounting (plan 2.6) ------------------------------------------------
+// --- P&L accounting ------------------------------------------------
 
 // Decomposed P&L, FIFO-lot exact (integer cents throughout):
 //   realized  -- completed round trips: sell proceeds minus FIFO cost of the
@@ -291,6 +289,13 @@ public:
     void on_fill(const custody::Symbol& symbol, exchange::Side side, exchange::Price price,
                  exchange::Qty qty, bool adverse_marked);
     void on_dividend(custody::Cents amount);
+    // The per-side transaction fee the real ledger charged on one of
+    // the MM's own fills. Folded into BOTH cash_flow_ (so expected_cash() keeps
+    // matching the real ledger) and realized_ (so session_pnl still reconciles
+    // to net worth minus starting cash exactly) -- a fee is a genuine realized
+    // cost, same category as round-trip spread P&L. A no-op when amount is 0
+    // (the economy off), so economy-off seasons are unaffected.
+    void on_fee(custody::Cents amount);
     // Score and clear this symbol's marked fills against the settled price.
     void settle_adverse(const custody::Symbol& symbol, exchange::Price reference);
 
@@ -321,7 +326,7 @@ private:
     custody::Cents cash_flow_ = 0;
 };
 
-// --- risk manager (plan 2.5) ---------------------------------------------------
+// --- risk manager ---------------------------------------------------
 
 // Per-symbol position caps and the global gross-exposure cap feed the sizing
 // math; the loss-limit kill switch latches: once fired, the engine cancels
@@ -359,7 +364,7 @@ private:
     bool halted_ = false;
 };
 
-// --- the engine (plan 2.1's MarketMakerClient, decision half) -----------------
+// --- the engine -----------------
 
 struct MarketMakerReport {
     custody::Cents realized_spread = 0;
@@ -383,7 +388,7 @@ struct MarketMakerReport {
 struct MarketMakerDecision {
     std::vector<exchange::OrderId> cancels;
     std::vector<OrderIntent> orders;
-    std::vector<std::string> log;  // decision log lines (plan 4.2); critical events always
+    std::vector<std::string> log;  // decision log lines; critical events always
 };
 
 class MarketMakerEngine {
@@ -400,6 +405,11 @@ public:
     void on_order_placed(const custody::Symbol& symbol, exchange::Side side, exchange::OrderId id,
                          exchange::Price price, exchange::Qty placed, exchange::Qty rested);
     void on_dividend(custody::Cents amount);
+    // Forwards to PnlLedger::on_fee -- see its doc comment. Called by
+    // the harness whenever one of the MM's own fills incurred the transaction
+    // fee, so the engine's independent cash/P&L tracking stays exact against
+    // the real ledger.
+    void on_fee(custody::Cents amount);
 
     // --- decisions ---
     // Season start (3.1): buy up to seed_qty of every symbol from the visible

@@ -249,8 +249,7 @@ BeliefParams random_belief(std::mt19937_64& rng) {
     p.initial_noise_sigma = uniform(rng, 30.0, 70.0);
     p.update_k = uniform(rng, 14.0, 34.0);
     // Small relative to the Elo contraction from shared results: bots reading
-    // the same headlines genuinely converge over a season (plan 2.5's premise
-    // for the fundamentalists-only sanity run), rather than having fresh
+    // the same headlines genuinely converge over a season, rather than having fresh
     // disagreement re-injected faster than evidence can retire it.
     p.update_noise_sigma = uniform(rng, 1.0, 4.0);
     return p;
@@ -274,16 +273,31 @@ FundamentalistParams random_fundamentalist(std::mt19937_64& rng) {
 
 }  // namespace
 
+const std::vector<std::string>& balanced_archetype_cycle() {
+    // Weighted toward the price-discovering / downward-pressure archetypes: of
+    // every 10 bots, 3 fundamentalist + 2 contrarian + 2 skeptic (the ones that
+    // sell/short an overvalued club), 1 momentum, 1 noise, 1 fixture_aware --
+    // and no biased_fan (a permanently-long distortion that only adds to the
+    // only-up pressure this phase is trying to break).
+    static const std::vector<std::string> kBalanced = {
+        "fundamentalist", "contrarian", "skeptic",     "fundamentalist", "momentum",
+        "contrarian",     "skeptic",    "fundamentalist", "noise",       "fixture_aware"};
+    return kBalanced;
+}
+
 std::vector<BotSpec> make_bot_fleet(std::size_t count, const std::vector<custody::ClubConfig>& clubs,
                                     const SeedTree& seeds,
-                                    const std::optional<std::string>& only_archetype) {
+                                    const std::optional<std::string>& only_archetype,
+                                    const std::vector<std::string>* archetype_cycle) {
     static const std::vector<std::string> kCycle = {"fundamentalist", "noise",       "momentum",   "contrarian",
                                                     "biased_fan",     "fixture_aware", "skeptic"};
+    const std::vector<std::string>& cycle =
+        (archetype_cycle != nullptr && !archetype_cycle->empty()) ? *archetype_cycle : kCycle;
     std::vector<BotSpec> fleet;
     std::map<std::string, int> counters;
 
     for (std::size_t i = 0; i < count; ++i) {
-        const std::string archetype = only_archetype.value_or(kCycle[i % kCycle.size()]);
+        const std::string archetype = only_archetype.value_or(cycle[i % cycle.size()]);
         BotSpec spec;
         spec.seed = seeds.bot(i);
         spec.archetype = archetype;
@@ -296,9 +310,7 @@ std::vector<BotSpec> make_bot_fleet(std::size_t count, const std::vector<custody
         spec.valuation = random_valuation(rng);
 
         if (archetype == "fundamentalist") {
-            // Fundamentalists lean meaningfully on the traded price (plan 2.5:
-            // their beliefs "converge to similar noisy estimates of the same
-            // public information" -- the market is the aggregator). This is
+            // Fundamentalists lean meaningfully on the traded price. This is
             // what makes a fundamentalists-only market go quiet once sorted,
             // while diverse fleets keep re-opening gaps.
             spec.valuation.market_anchor = uniform(rng, 0.25, 0.50);

@@ -1,4 +1,4 @@
-// Capstone (plan 2.7, success criteria 1-5): a full market maker runs
+// Capstone: a full market maker runs
 // a seeded synthetic season through the REAL exchange + brokerage stack, and the headline
 // A/B compares the same seed with and without it. Like the season-simulator capstone,
 // the run is a CONTINUOUS differential test: every MM fill is validated against
@@ -138,7 +138,7 @@ TEST_CASE("MM03 the P&L decomposes and reconciles to net worth to the cent", "[m
     REQUIRE(report.market_maker.has_value());
     const MarketMakerReport& mm = *report.market_maker;
 
-    // session_pnl is exactly its three named components (plan 2.6)...
+    // session_pnl is exactly its three named components...
     CHECK(mm.session_pnl == mm.realized_spread + mm.inventory_mtm + mm.dividends);
     // ...and reconciles to net worth minus the $10k it started with -- so "how
     // much money" always decomposes into "where from", with nothing missing.
@@ -148,6 +148,37 @@ TEST_CASE("MM03 the P&L decomposes and reconciles to net worth to the cent", "[m
     CHECK(mm.final_net_worth > 0);
     CHECK(mm.quotes_placed > 0);
     CHECK(report.ledger_integrity_ok);  // issued == house + Σ brokers + MM, all season
+}
+
+TEST_CASE("MM08 the market maker's own trades pay the transaction fee without diverging "
+          "from the ledger",
+          "[mm][season][capstone][economy]") {
+    // Regression test: the MM engine keeps its own independent expected_cash()
+    // (used for the cash-divergence invariant check every decide() call) purely
+    // from fill notional. With the closed economy on, the real ledger ALSO
+    // deducts a transaction fee on every one of the MM's fills -- if the
+    // engine isn't told about that fee (MarketMakerEngine::on_fee), its
+    // tracked cash silently drifts from the real ledger and the season aborts
+    // mid-run with "market_maker: cash divergence". A season that completes at
+    // all already proves the fix; the assertions below add the P&L identity.
+    SeasonConfig config = base_config(/*seed=*/7);
+    config.market_maker = mm_config();
+    config.economy.transaction_fee_bps = 20;
+    config.economy.ipo_proceeds_pool_bps = 3000;
+    config.economy.pool_funded_dividends = true;
+
+    const SeasonReport report = run_season(config);  // throws on divergence -- completing is the proof
+    REQUIRE(report.market_maker.has_value());
+    const MarketMakerReport& mm = *report.market_maker;
+
+    // The fee is folded into realized_spread as a genuine cost,
+    // so the decomposition identity still holds exactly with the economy on.
+    CHECK(mm.session_pnl == mm.realized_spread + mm.inventory_mtm + mm.dividends);
+    CHECK(mm.session_pnl == mm.final_net_worth - config.listing.starting_cash);
+    CHECK(mm.quotes_placed > 0);
+    CHECK(report.ledger_integrity_ok);
+    REQUIRE(report.closed_economy);
+    CHECK(report.cash_conserved);  // Σ account cash + pool == initial allocation, MM included
 }
 
 TEST_CASE("MM04 the match-window state machine reduces adverse selection vs always-tight quoting",
@@ -184,7 +215,7 @@ TEST_CASE("MM04 the match-window state machine reduces adverse selection vs alwa
 }
 
 TEST_CASE("MM05 the loss-limit kill switch fires and halts all quoting", "[mm][season][capstone][risk]") {
-    // Force the kill switch (plan 2.5, success criterion 4): a punishingly low
+    // Force the kill switch: a punishingly low
     // loss limit trips the moment inventory marks against the MM. Once fired,
     // the engine cancels everything and never quotes again this season.
     SeasonConfig config = base_config(/*seed=*/42);
@@ -203,7 +234,7 @@ TEST_CASE("MM05 the loss-limit kill switch fires and halts all quoting", "[mm][s
 }
 
 TEST_CASE("MM06 an oversized inventory triggers a logged taker unwind", "[mm][season][capstone][risk]") {
-    // Force the unwind (plan 2.4, success criterion 4): a max_position below
+    // Force the unwind: a max_position below
     // the opening seed leaves the MM immediately over its limit, so once a bid
     // is present it crosses the spread to reduce -- an explicit, counted action.
     SeasonConfig config = base_config(/*seed=*/42);
@@ -220,7 +251,7 @@ TEST_CASE("MM06 an oversized inventory triggers a logged taker unwind", "[mm][se
 }
 
 TEST_CASE("MM07 a normal tuned season never breaches risk limits", "[mm][season][capstone][risk]") {
-    // The complement of MM05/MM06 (plan definition of done): across a full
+    // The complement of MM05/MM06: across a full
     // season the tuned MM survives every gameweek's result shock without the
     // kill switch firing, and its books stay healthy.
     SeasonConfig config = base_config(/*seed=*/7);
