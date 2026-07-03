@@ -10,7 +10,8 @@ add_library(sim_core
   belief_model.cpp
   valuation_model.cpp
   archetypes.cpp
-  shadow_book.cpp)
+  shadow_book.cpp
+  market_maker.cpp)
 target_include_directories(sim_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(sim_core PUBLIC custody)
 target_link_libraries(sim_core PRIVATE exchange_warnings)

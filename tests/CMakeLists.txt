@@ -41,6 +41,7 @@ if(EXCHANGE_BUILD_SERVER)
     sim/test_valuation_model.cpp
     sim/test_archetypes.cpp
     sim/test_shadow_book.cpp
+    sim/test_market_maker.cpp
     observer/test_season_event_codec.cpp
     observer/test_season_recording.cpp
     observer/test_projections.cpp)

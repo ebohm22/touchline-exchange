@@ -1,0 +1,32 @@
+{
+  "_comment": "Market-maker strategy parameters (plan 3.5: all knobs live here, no magic numbers in code). Retune by editing this file and re-running a seeded A/B (season_sim --mm vs --mm-naive) -- never a rebuild. Money is integer cents (1 tick == 1 cent).",
+
+  "ewma_alpha": 0.35,
+  "midpoint_blend": 0.25,
+
+  "base_half_spread": 12,
+  "base_size": 6,
+  "skew_ticks_per_share": 0.75,
+  "requote_tolerance_ticks": 2,
+  "refresh_remaining_fraction": 0.5,
+
+  "pre_match_window_s": 108000,
+  "pre_match_spread_mult": 2.5,
+  "pre_match_size_mult": 0.5,
+  "pull_in_match": true,
+  "in_match_spread_mult": 4.0,
+  "pull_post_result": true,
+  "post_result_spread_mult": 3.0,
+  "post_result_min_trades": 3,
+  "post_result_settle_rounds": 2,
+
+  "seed_qty": 24,
+  "seed_cash_fraction": 0.6,
+
+  "max_position": 60,
+  "unwind_trigger_fraction": 0.8,
+  "unwind_release_fraction": 0.6,
+  "unwind_cross_ticks": 8,
+  "max_gross_exposure": 900000,
+  "loss_limit": 150000
+}
