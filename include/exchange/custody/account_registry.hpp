@@ -40,6 +40,11 @@ public:
                     std::vector<Cents> starting_cash_schedule = {});
 
     SignupResult signup(const std::string& broker_name);
+    // Explicit-amount signup: the human-onboarding path. Funds
+    // exactly `starting_cash`, bypassing (and not consuming a slot of) the
+    // schedule. Callable only from the trusted application layer -- the wire
+    // protocol has no way to express an amount, so no client can mint cash.
+    SignupResult signup(const std::string& broker_name, Cents starting_cash);
     std::optional<Account> lookup(AccountId id) const;
     bool authenticate(AccountId id, const std::string& token) const;
     std::vector<Account> all_accounts() const;  // brokers only; house excluded
@@ -49,6 +54,8 @@ private:
     CustodyLedger&   ledger_;
     Cents            starting_cash_;
     std::vector<Cents> starting_cash_schedule_;
+
+    SignupResult create_account(const std::string& broker_name, std::optional<Cents> explicit_cash);
 
     mutable std::mutex mutex_;
     AccountId          next_id_;  // last-assigned id; broker ids start above HOUSE_ACCOUNT

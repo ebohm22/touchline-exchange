@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <list>
 #include <map>
@@ -40,6 +41,17 @@ namespace exchange::sim {
 inline constexpr int kHouseOwner = -1;
 inline constexpr int kMarketMakerOwner = -2;
 inline constexpr int kLiquidatorOwner = -3;
+// Human players (Phase 13) grow DOWNWARD from here: human k owns tag
+// kFirstHumanOwner - k, so any owner <= kFirstHumanOwner is a human and the
+// range never collides with a future one-off special participant tag.
+inline constexpr int kFirstHumanOwner = -4;
+inline constexpr bool is_human_owner(int owner) { return owner <= kFirstHumanOwner; }
+inline constexpr std::size_t human_index_of(int owner) {
+    return static_cast<std::size_t>(kFirstHumanOwner - owner);
+}
+inline constexpr int human_owner_tag(std::size_t index) {
+    return kFirstHumanOwner - static_cast<int>(index);
+}
 
 class ShadowBook {
 public:

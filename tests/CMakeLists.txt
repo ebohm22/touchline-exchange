@@ -26,8 +26,9 @@ target_link_libraries(unit_tests PRIVATE
 # fast executable rather than server_tests below. The Phase 6 `custody` layer is
 # likewise Boost/Asio-free, so its unit tests live here too.
 if(EXCHANGE_BUILD_SERVER)
-  target_link_libraries(unit_tests PRIVATE server_core custody sim_core observer_core)
+  target_link_libraries(unit_tests PRIVATE server_core custody sim_core observer_core auth_core)
   target_sources(unit_tests PRIVATE
+    auth/test_auth_service.cpp
     server/custody/test_custody_ledger.cpp
     server/custody/test_account_registry.cpp
     server/custody/test_sqlite_store.cpp
@@ -89,11 +90,14 @@ if(EXCHANGE_BUILD_SERVER)
     server/sim/test_market_maker_season.cpp
     server/sim/test_season_observer.cpp
     server/sim/test_short_squeeze.cpp
-    server/observer/test_observer_server.cpp)
+    server/observer/test_observer_server.cpp
+    server/play/test_gameweek_controller.cpp
+    server/play/test_play_mode.cpp)
 
   target_link_libraries(server_tests PRIVATE
     server_app
     sim_runner
+    sim_play
     server_observer
     Catch2::Catch2WithMain)
 

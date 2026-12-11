@@ -79,3 +79,23 @@ The scrub bar is the whole model: **LIVE** pins the view to the newest event;
 dragging (or the GW buttons) parks it at any historical sequence number, and
 every panel re-projects from the event log to exactly that moment. Charts are
 Chart.js from a pinned CDN — still no build step.
+
+## Playing a season (Phase 13)
+
+`play.html` is the human application: register/login (Argon2-hashed password,
+session token), a fixed £2,000 grant, live trading against the bot fleet, and
+the gameweek control. It is served BY the exchange process itself — no static
+server needed:
+
+```sh
+./build/debug/src/sim/season_play --http-port 8080   # from the repo root
+# then open http://localhost:8080/
+```
+
+The page talks to the same-origin JSON play API (`/api/*`, bearer token) for
+auth/portfolio/pacing, and to the public market-data WebSocket (port printed
+at startup) for the live book and tape. It remains a pure consumer: no money
+is ever computed in the browser. Useful flags: `--bots N`, `--cadence-ms N`
+(bot round pace inside a trading window), `--gameweeks N`, `--human-cash CENTS`,
+`--mm`, `--margin`, `--economy`, `--observer-port N` (spectate the same season
+with observer.html).

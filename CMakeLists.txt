@@ -99,6 +99,30 @@ if(EXCHANGE_BUILD_SERVER)
   set(JSON_BuildTests OFF CACHE INTERNAL "")
   FetchContent_MakeAvailable(nlohmann_json)
 
+  # Argon2 (reference implementation, pinned): password hashing for the
+  # Phase 13 auth layer -- the phase's single new dependency, a local library
+  # not a service. The repo ships no CMakeLists, so MakeAvailable only
+  # populates the sources and we define the static target ourselves. C code,
+  # so the C toolchain is enabled here (the rest of the build stays CXX).
+  enable_language(C)
+  FetchContent_Declare(
+    argon2
+    GIT_REPOSITORY https://github.com/P-H-C/phc-winner-argon2.git
+    GIT_TAG        20190702
+    GIT_SHALLOW    TRUE
+  )
+  FetchContent_MakeAvailable(argon2)
+  add_library(argon2_ref STATIC
+    ${argon2_SOURCE_DIR}/src/argon2.c
+    ${argon2_SOURCE_DIR}/src/core.c
+    ${argon2_SOURCE_DIR}/src/blake2/blake2b.c
+    ${argon2_SOURCE_DIR}/src/thread.c
+    ${argon2_SOURCE_DIR}/src/encoding.c
+    ${argon2_SOURCE_DIR}/src/ref.c)
+  target_include_directories(argon2_ref SYSTEM PUBLIC ${argon2_SOURCE_DIR}/include)
+  target_compile_options(argon2_ref PRIVATE -w)  # vendored C, not held to our -Werror
+  target_link_libraries(argon2_ref PUBLIC Threads::Threads)
+
   # Boost (system-installed, e.g. `brew install boost`) is used ONLY by the
   # market-data path (server_marketdata), for Beast's WebSocket support.
   # Order entry keeps running on standalone Asio, untouched -- these are two
@@ -108,6 +132,10 @@ if(EXCHANGE_BUILD_SERVER)
   # SQLite3 (system-installed / SDK) backs the Phase 6 custody layer's durable
   # store. Used only by `custody`; the engine and networking targets never see it.
   find_package(SQLite3 REQUIRED)
+
+  # auth_core: the Phase 13 self-hosted auth layer (register/login/session).
+  # Pure (no Asio/Boost/custody) so its tests join unit_tests.
+  add_subdirectory(src/auth)
 
   # custody: the Phase 6 application layer (accounts/ledger/dividends/listing).
   # Built before src/server because the order-entry gateway links it.

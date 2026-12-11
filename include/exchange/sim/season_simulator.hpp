@@ -29,6 +29,7 @@
 #include "exchange/sim/strategy_policy.hpp"
 #include "exchange/sim/synthetic_world.hpp"
 #include "exchange/sim/valuation_model.hpp"
+#include "exchange/sim/world_source.hpp"
 
 // The season orchestrator: one SimulatedClock, one synthetic
 // world, N broker bots, and the REAL Phase 1-6 stack in between -- a real
@@ -68,6 +69,16 @@ struct SeasonConfig {
     custody::ListingParams listing;
     custody::DividendFormula dividend_formula;
     WorldConfig world;
+
+    // Real-season replay (Phase 13). When real_fixtures is non-empty, the
+    // harness replays these fixtures + real_results (e.g. the 2024/25 Premier
+    // League) through a RealWorldProvider instead of generating a synthetic
+    // Elo season -- total gameweeks come from the data, and bots price the real
+    // clubs off last-season points + their own disagreement, reacting to real
+    // results as they land. Empty (default) == the synthetic world, so every
+    // prior test and season_sim run is byte-for-byte unaffected.
+    std::vector<custody::Fixture> real_fixtures;
+    std::vector<custody::MatchResult> real_results;
 
     std::uint64_t seed = 42;
     std::size_t bot_count = 12;
@@ -176,6 +187,20 @@ struct BotStanding {
     custody::Cents net_worth = 0;
 };
 
+// What one human order attempt produced (Phase 13). Unlike a bot -- whose
+// unexpected reject is a shell defect that fails the season -- a human's
+// invalid or unaffordable order is an expected outcome, reported back to the
+// UI as a reason string and never thrown.
+struct HumanOrderResult {
+    bool accepted = false;
+    std::string reject_reason;           // set iff !accepted
+    exchange::OrderId order_id = exchange::NO_ORDER_ID;
+    exchange::Qty filled = 0;            // total qty crossed immediately
+    exchange::Qty rested = 0;            // remainder resting in the book
+    custody::Cents notional = 0;         // exact cents exchanged across all fills
+    custody::Cents avg_price = 0;        // volume-weighted fill price (0 if no fill)
+};
+
 struct SeasonReport {
     std::uint64_t seed = 0;
     std::uint32_t gameweeks_played = 0;
@@ -222,6 +247,65 @@ public:
     // Simulates the season end to end and returns the report. One shot: build
     // a fresh SeasonSimulator per run.
     SeasonReport run();
+
+    // --- the paced driver (Phase 13) -------------------------------------
+    //
+    // run() decomposed into externally-driven steps so a GameweekController
+    // can hold the season open between gameweeks while a human trades. ALL of
+    // these must be called from ONE thread (the controller's orchestrator
+    // thread) -- the lock-step protocol is single-threaded by construction.
+    // run() itself is exactly start(); {open per-day rounds; resolve} per
+    // gameweek; finish() -- one code path, so headless seasons reproduce
+    // byte for byte.
+
+    void start();                          // server + bots/MM/liquidator + baseline
+    std::uint32_t final_gameweek() const;  // last gameweek this season will play
+    std::uint32_t gameweeks_resolved() const { return gameweeks_resolved_; }
+    // Opens gameweek `gw`: fresh stats + the underwriter's stabilization step,
+    // then one clock advance to a day before kickoff (the paced window trades
+    // at a fixed sim time; only resolve moves the clock again).
+    void open_window(std::uint32_t gw);
+    // One full lock-step bot/MM round inside an open window.
+    void window_round(std::uint32_t gw);
+    // The whole resolve batch: lock/record-date snapshot, results + reaction
+    // round, pool payout + oracle verification, liquidations, boundary event.
+    void resolve_gameweek(std::uint32_t gw);
+    SeasonReport finish();                 // freeze, settle relegation, report
+
+    // --- human participants (Phase 13) -----------------------------------
+    //
+    // A human is one more lock-step participant: a real authenticated gateway
+    // session whose every order is previewed, exact-count read, and verified
+    // like a bot's or the MM's. Account creation is the in-process explicit-
+    // amount signup (the wire protocol cannot express an amount, so no client
+    // can mint cash); trading then flows through the ordinary gateway path.
+    std::size_t human_join(const std::string& name, custody::Cents starting_cash);
+    HumanOrderResult human_submit(std::size_t human_index, const OrderIntent& intent);
+    bool human_cancel(std::size_t human_index, exchange::OrderId order_id);
+
+    // Read-only views for the controller/UI (orchestrator thread only).
+    custody::AccountId human_account(std::size_t human_index) const;
+    custody::Cents human_cash(std::size_t human_index) const;
+    const std::map<custody::Symbol, custody::Shares>& human_positions(std::size_t human_index) const;
+    const std::map<exchange::OrderId, OpenOrder>& human_open_orders(std::size_t human_index) const;
+    // Weighted-average entry price (cents/share) per symbol the human holds a
+    // position in -- the "bought for" figure for the UI's P&L.
+    std::map<custody::Symbol, custody::Cents> human_avg_costs(std::size_t human_index) const;
+    // Best bid / best ask per symbol from the shadow books: the price a holding
+    // could be sold (bid) or a short bought back (ask) at right now, and the
+    // source for the order form's price autofill. 0 == that side is empty.
+    struct TopOfBook {
+        exchange::Price bid = 0;
+        exchange::Price ask = 0;
+    };
+    std::map<custody::Symbol, TopOfBook> top_of_book() const;
+    // Dividends credited to each human at the most recent resolve.
+    const std::map<custody::AccountId, custody::Cents>& last_human_dividends() const {
+        return last_human_dividends_;
+    }
+    const std::map<custody::Symbol, exchange::Price>& last_trades() const { return last_trade_; }
+    const WorldSource& world() const { return *world_; }
+    server::app::Application& app() { return app_; }
 
 private:
     struct Bot {
@@ -275,6 +359,34 @@ private:
         const std::map<custody::Symbol, ShadowBook>& books_;
     };
 
+    // A human player as a harness participant (Phase 13): the same shape as a
+    // Bot minus the decision machinery -- decisions arrive from the outside
+    // (the GameweekController's command queue) instead of a policy.
+    // Weighted-average entry bookkeeping for one symbol's net position, so the
+    // UI can show cost basis / percentage P&L. Sign follows the position (long
+    // qty>0, short qty<0); basis is the total cost of |qty| shares in cents.
+    // Reporting only -- never touches the engine's integer money.
+    struct Lot {
+        custody::Shares qty = 0;
+        custody::Cents basis = 0;
+    };
+
+    struct HumanParticipant {
+        std::string name;
+        std::unique_ptr<GatewayBotClient> client;
+        custody::AccountId account_id = custody::NO_ACCOUNT;
+        custody::Cents cash = 0;
+        std::map<custody::Symbol, custody::Shares> positions;
+        std::map<exchange::OrderId, OpenOrder> open_orders;  // ordered => deterministic views
+        std::map<custody::Symbol, Lot> lots;                 // cost basis per symbol
+    };
+
+    // Fold one human fill into its cost-basis lot (same-direction => weighted
+    // average; opposite => proportional reduce, resetting basis on a flip
+    // through zero).
+    void note_human_fill(HumanParticipant& human, const custody::Symbol& symbol, exchange::Side side,
+                         exchange::Price price, exchange::Qty qty);
+
     // The forced-liquidation executor as a harness participant: its own
     // gateway session, authenticated as LIQUIDATOR_ACCOUNT
     // (never via signup -- it isn't a broker), plus the transport-agnostic
@@ -314,6 +426,15 @@ private:
     void apply_portfolio_frame(Bot& bot, const nlohmann::json& frame);
     void read_maker_fill(std::size_t maker_index, exchange::OrderId maker_order_id,
                          exchange::OrderId taker_order_id, exchange::Price price, exchange::Qty qty);
+    // Drain a human's own maker-side frames when another participant crosses
+    // their resting order (the human analogue of read_mm_maker_fill).
+    void read_human_maker_fill(std::size_t human_index, exchange::OrderId maker_order_id,
+                               exchange::OrderId taker_order_id, exchange::Price price,
+                               exchange::Qty qty);
+    void human_sync_portfolio(HumanParticipant& human);
+    void apply_human_portfolio_frame(HumanParticipant& human, const nlohmann::json& frame);
+    void reduce_human_open_order(std::size_t human_index, exchange::OrderId id, exchange::Qty qty);
+    AccountView build_human_view(const HumanParticipant& human) const;
     // taker_account identifies the aggressor's account (a bot's or the MM's);
     // maker_owner is the shadow owner tag (bot index, house, or MM).
     void record_trade(const custody::Symbol& symbol, exchange::Price price, exchange::Qty qty,
@@ -361,21 +482,37 @@ private:
     void settle_gameweek_dividends(
         std::uint32_t gameweek, GameweekStats& stats,
         const std::vector<std::map<custody::Symbol, custody::Shares>>& record_positions,
+        const std::vector<std::map<custody::Symbol, custody::Shares>>& human_record_positions,
         custody::Cents pool_before);
+    // Shared top-of-gameweek setup (stats + underwriter step) -- open_window
+    // minus the paced clock advance, so run() keeps its exact statement order.
+    void begin_gameweek(std::uint32_t gw);
     SeasonReport finalize(std::uint32_t gameweeks_played, std::vector<GameweekStats> per_gameweek);
     void shutdown();  // idempotent: close clients, stop the app, join the server
 
     void log_line(const std::string& line);
 
     SeasonConfig config_;
+    // Builds the synthetic Elo world or a real-season replay from config
+    // (see SeasonConfig::real_fixtures). Static so it can run in the ctor init
+    // list before app_, which takes the resulting provider by reference.
+    static std::unique_ptr<WorldSource> make_world(const SeasonConfig& config, std::uint64_t seed,
+                                                   std::function<std::int64_t()> now);
+
     SeedTree seeds_;
     SimulatedClock clock_;
-    SyntheticWorldSimulator world_;
+    std::unique_ptr<WorldSource> world_;  // synthetic or real; never null after construction
     server::app::Application app_;
     std::thread server_thread_;
     boost::asio::io_context client_io_;
 
     std::vector<Bot> bots_;
+    std::vector<HumanParticipant> humans_;  // empty in headless runs
+    // Every live human wire order id -> owning human index, for the same
+    // "learned house id must not be a tracked order" collision checks that
+    // order_records_ and mm_->orders serve.
+    std::map<exchange::OrderId, std::size_t> human_order_index_;
+    std::map<custody::AccountId, custody::Cents> last_human_dividends_;
     std::unique_ptr<MarketMakerParticipant> mm_;  // null == no market maker
     std::unique_ptr<LiquidationParticipant> liquidation_;  // null == no margin system
     // Accounts MarginEngine's breach handler has flagged, not yet resolved.
@@ -408,6 +545,13 @@ private:
     std::vector<custody::Fixture> fixtures_;
 
     std::int64_t tick_counter_ = 0;
+    // Paced-driver bookkeeping: the gameweek currently open/resolving owns
+    // window_stats_ (run() shares it so both drivers are one code path), and
+    // per_gameweek_ accumulates resolved gameweeks for the final report.
+    GameweekStats window_stats_;
+    std::vector<GameweekStats> per_gameweek_;
+    std::uint32_t gameweeks_resolved_ = 0;
+    bool started_ = false;
     // The closed-economy baseline captured once after all signups: Σ(all account
     // cash) + pool at that instant. Every gameweek boundary must still equal it
     // when pool-funded dividends run (fees/dividends only MOVE cash). Latched

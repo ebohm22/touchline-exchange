@@ -83,3 +83,15 @@ target_link_libraries(server_observer PRIVATE exchange_warnings)
 # ExchangeServer composes all three stacks (TCP order entry + WS market data +
 # WS order-entry gateway), so it's the one place that links them together.
 target_link_libraries(server_net PUBLIC server_marketdata server_orderentry)
+
+# server_web: the Phase 13 HTTP front door (Boost.Beast) -- static files for
+# the human web app + the JSON play API. A FIFTH deliberately separate
+# io_context stack. Pure transport: its only collaborator is the abstract
+# PlayApi seam (implemented by the play service over in sim), so it depends on
+# no router, sink, ledger, or sim code, and is never composed into
+# ExchangeServer.
+add_library(server_web
+  web/http_server.cpp)
+target_include_directories(server_web PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(server_web PUBLIC Boost::headers nlohmann_json::nlohmann_json Threads::Threads)
+target_link_libraries(server_web PRIVATE exchange_warnings)

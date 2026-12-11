@@ -6,6 +6,7 @@
 # tests join the fast dependency-light `unit_tests` executable.
 add_library(sim_core
   synthetic_world.cpp
+  real_world.cpp
   league_table.cpp
   belief_model.cpp
   valuation_model.cpp
@@ -35,4 +36,26 @@ add_executable(season_sim season_sim_main.cpp)
 target_link_libraries(season_sim PRIVATE sim_runner server_observer exchange_warnings)
 if(EXCHANGE_TSAN)
   target_link_libraries(season_sim PRIVATE tsan_suppressions)
+endif()
+
+# sim_play -- the Phase 13 human-pacing layer: the GameweekController state
+# machine (PRE_SEASON -> TRADING_WINDOW -> RESOLVING -> ...) that drives
+# SeasonSimulator's paced-step API from an orchestrator thread, plus the
+# PlayService adapter that implements server_web's PlayApi over
+# AuthService + GameweekController. The only target that sees both the sim
+# and the web/auth sides.
+add_library(sim_play
+  gameweek_controller.cpp
+  play_service.cpp)
+target_link_libraries(sim_play PUBLIC sim_runner server_web auth_core)
+target_link_libraries(sim_play PRIVATE exchange_warnings)
+target_compile_features(sim_play PUBLIC cxx_std_20)
+
+# season_play -- the Phase 13 product: one process serving the human web app
+# (HTTP + static bundle), the live exchange with its bot fleet, and the
+# human-paced season.
+add_executable(season_play season_play_main.cpp)
+target_link_libraries(season_play PRIVATE sim_play server_observer exchange_warnings)
+if(EXCHANGE_TSAN)
+  target_link_libraries(season_play PRIVATE tsan_suppressions)
 endif()

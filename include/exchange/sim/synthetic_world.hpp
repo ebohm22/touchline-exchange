@@ -7,6 +7,7 @@
 #include "exchange/custody/config.hpp"
 #include "exchange/custody/season_provider.hpp"
 #include "exchange/sim/elo.hpp"
+#include "exchange/sim/world_source.hpp"
 
 // The synthetic world (plan 2.1): a full season of fixtures and results
 // generated from an Elo model + seeded randomness, served through the SAME
@@ -43,7 +44,7 @@ struct WorldConfig {
     double goals_swing = 0.85;  // lambda in base*(1 ± swing) as expectation goes 0..1
 };
 
-class SyntheticWorldSimulator : public custody::SeasonProvider {
+class SyntheticWorldSimulator : public WorldSource {
 public:
     // clubs: the public listing data (symbol + last season's points), the same
     // rows the Phase 6 listing uses for opening prices. Initial true ratings
@@ -63,7 +64,7 @@ public:
     // never served, to anyone.
     std::vector<custody::MatchResult> results(std::uint32_t gameweek) const override;
 
-    std::uint32_t total_gameweeks() const { return total_gameweeks_; }
+    std::uint32_t total_gameweeks() const override { return total_gameweeks_; }
 
 private:
     void generate_fixtures(std::uint64_t seed);

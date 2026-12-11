@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EPL Exchange — Play</title>
+  <!-- Chart.js (pinned CDN, same as the observer dashboard) for per-club price graphs. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="play.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>EPL Exchange</h1>
+    <span id="phase-badge" class="badge">connecting…</span>
+    <span id="gameweek-label"></span>
+    <span class="spacer"></span>
+    <span id="whoami"></span>
+    <button id="logout-btn" class="ghost hidden">Log out</button>
+  </header>
+
+  <!-- Auth view: shown until a session token exists -->
+  <section id="auth-view" class="auth hidden">
+    <div class="card">
+      <h2>Join the exchange</h2>
+      <p class="muted">Register to receive £2,000 and trade a live market of bots,
+         one gameweek at a time.</p>
+      <form id="register-form">
+        <input id="reg-username" placeholder="username" autocomplete="username" required>
+        <input id="reg-password" type="password" placeholder="password (min 4 chars)"
+               autocomplete="new-password" required>
+        <button type="submit">Register — get £2,000</button>
+      </form>
+      <hr>
+      <form id="login-form">
+        <input id="login-username" placeholder="username" autocomplete="username" required>
+        <input id="login-password" type="password" placeholder="password"
+               autocomplete="current-password" required>
+        <button type="submit" class="ghost">Log in</button>
+      </form>
+      <p id="auth-error" class="error"></p>
+    </div>
+  </section>
+
+  <!-- Play view -->
+  <main id="play-view" class="layout hidden">
+    <section class="panel" id="market-panel">
+      <h2>Market</h2>
+      <table class="market-table">
+        <thead><tr><th>Club</th><th class="num">Last</th></tr></thead>
+        <tbody id="market-body"></tbody>
+      </table>
+      <h3>This gameweek</h3>
+      <ul id="fixtures-list" class="fixtures"></ul>
+    </section>
+
+    <section class="panel" id="trade-panel">
+      <h2 id="selected-symbol">—</h2>
+      <div class="chart-box"><canvas id="price-chart"></canvas></div>
+      <div class="bookrow">
+        <table class="ladder"><thead><tr><th class="num">Qty</th><th class="num">Bid</th></tr></thead>
+          <tbody id="bids-body"></tbody></table>
+        <table class="ladder"><thead><tr><th class="num">Ask</th><th class="num">Qty</th></tr></thead>
+          <tbody id="asks-body"></tbody></table>
+      </div>
+      <form id="order-form">
+        <div class="orderrow">
+          <select id="order-side"><option value="buy">Buy</option><option value="sell">Sell</option></select>
+          <input id="order-price" placeholder="price £" inputmode="decimal" required>
+          <input id="order-qty" placeholder="qty" inputmode="numeric" required>
+          <button type="submit">Place</button>
+        </div>
+      </form>
+      <p class="hint muted">Price autofills to the best available quote. Selling more than
+         you hold opens a <strong>short</strong> (margin permitting).</p>
+      <p id="order-status" class="status"></p>
+      <h3>Open orders</h3>
+      <table class="orders-table">
+        <thead><tr><th>Club</th><th>Side</th><th class="num">Price</th><th class="num">Left</th><th></th></tr></thead>
+        <tbody id="orders-body"></tbody>
+      </table>
+      <h3>Tape</h3>
+      <ul id="tape-list" class="tape"></ul>
+    </section>
+
+    <section class="panel" id="account-panel">
+      <div class="card gwcontrol">
+        <button id="advance-btn" class="big">Start season</button>
+        <p id="advance-status" class="status"></p>
+      </div>
+      <h2>Portfolio</h2>
+      <div class="stats">
+        <div><span class="muted">Cash</span><span id="pf-cash">—</span></div>
+        <div><span class="muted">Holdings</span><span id="pf-holdings">—</span></div>
+        <div><span class="muted">Net worth</span><span id="pf-networth">—</span></div>
+      </div>
+      <table class="positions-table">
+        <thead><tr>
+          <th>Club</th><th class="num">Qty</th><th class="num">Bought</th>
+          <th class="num">Now</th><th class="num">Δ%</th><th class="num">Value</th>
+        </tr></thead>
+        <tbody id="positions-body"></tbody>
+      </table>
+      <h2>Leaderboard</h2>
+      <ol id="leaderboard-list" class="leaderboard"></ol>
+      <div id="result-view" class="card hidden">
+        <h2 id="result-title">Gameweek results</h2>
+        <ul id="result-list" class="results"></ul>
+        <p id="result-dividend"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="play.js"></script>
+</body>
+</html>

@@ -1,0 +1,4946 @@
+{
+ "fixtures": [
+  {
+   "fixture_id": 1,
+   "gameweek": 1,
+   "home": "MUN",
+   "away": "FUL",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 2,
+   "gameweek": 1,
+   "home": "IPS",
+   "away": "LIV",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 3,
+   "gameweek": 1,
+   "home": "ARS",
+   "away": "WOL",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 4,
+   "gameweek": 1,
+   "home": "EVE",
+   "away": "BHA",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 5,
+   "gameweek": 1,
+   "home": "NEW",
+   "away": "SOU",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 6,
+   "gameweek": 1,
+   "home": "NFO",
+   "away": "BOU",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 7,
+   "gameweek": 1,
+   "home": "WHU",
+   "away": "AVL",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 8,
+   "gameweek": 1,
+   "home": "BRE",
+   "away": "CRY",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 9,
+   "gameweek": 1,
+   "home": "CHE",
+   "away": "MCI",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 10,
+   "gameweek": 1,
+   "home": "LEI",
+   "away": "TOT",
+   "kickoff_epoch_s": 1786012800
+  },
+  {
+   "fixture_id": 11,
+   "gameweek": 2,
+   "home": "BHA",
+   "away": "MUN",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 12,
+   "gameweek": 2,
+   "home": "CRY",
+   "away": "WHU",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 13,
+   "gameweek": 2,
+   "home": "FUL",
+   "away": "LEI",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 14,
+   "gameweek": 2,
+   "home": "MCI",
+   "away": "IPS",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 15,
+   "gameweek": 2,
+   "home": "SOU",
+   "away": "NFO",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 16,
+   "gameweek": 2,
+   "home": "TOT",
+   "away": "EVE",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 17,
+   "gameweek": 2,
+   "home": "AVL",
+   "away": "ARS",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 18,
+   "gameweek": 2,
+   "home": "BOU",
+   "away": "NEW",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 19,
+   "gameweek": 2,
+   "home": "WOL",
+   "away": "CHE",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 20,
+   "gameweek": 2,
+   "home": "LIV",
+   "away": "BRE",
+   "kickoff_epoch_s": 1786617600
+  },
+  {
+   "fixture_id": 21,
+   "gameweek": 3,
+   "home": "ARS",
+   "away": "BHA",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 22,
+   "gameweek": 3,
+   "home": "BRE",
+   "away": "SOU",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 23,
+   "gameweek": 3,
+   "home": "EVE",
+   "away": "BOU",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 24,
+   "gameweek": 3,
+   "home": "IPS",
+   "away": "FUL",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 25,
+   "gameweek": 3,
+   "home": "LEI",
+   "away": "AVL",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 26,
+   "gameweek": 3,
+   "home": "NFO",
+   "away": "WOL",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 27,
+   "gameweek": 3,
+   "home": "WHU",
+   "away": "MCI",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 28,
+   "gameweek": 3,
+   "home": "CHE",
+   "away": "CRY",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 29,
+   "gameweek": 3,
+   "home": "NEW",
+   "away": "TOT",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 30,
+   "gameweek": 3,
+   "home": "MUN",
+   "away": "LIV",
+   "kickoff_epoch_s": 1787222400
+  },
+  {
+   "fixture_id": 31,
+   "gameweek": 4,
+   "home": "SOU",
+   "away": "MUN",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 32,
+   "gameweek": 4,
+   "home": "BHA",
+   "away": "IPS",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 33,
+   "gameweek": 4,
+   "home": "CRY",
+   "away": "LEI",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 34,
+   "gameweek": 4,
+   "home": "FUL",
+   "away": "WHU",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 35,
+   "gameweek": 4,
+   "home": "LIV",
+   "away": "NFO",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 36,
+   "gameweek": 4,
+   "home": "MCI",
+   "away": "BRE",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 37,
+   "gameweek": 4,
+   "home": "AVL",
+   "away": "EVE",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 38,
+   "gameweek": 4,
+   "home": "BOU",
+   "away": "CHE",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 39,
+   "gameweek": 4,
+   "home": "TOT",
+   "away": "ARS",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 40,
+   "gameweek": 4,
+   "home": "WOL",
+   "away": "NEW",
+   "kickoff_epoch_s": 1787827200
+  },
+  {
+   "fixture_id": 41,
+   "gameweek": 5,
+   "home": "WHU",
+   "away": "CHE",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 42,
+   "gameweek": 5,
+   "home": "AVL",
+   "away": "WOL",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 43,
+   "gameweek": 5,
+   "home": "FUL",
+   "away": "NEW",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 44,
+   "gameweek": 5,
+   "home": "LEI",
+   "away": "EVE",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 45,
+   "gameweek": 5,
+   "home": "LIV",
+   "away": "BOU",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 46,
+   "gameweek": 5,
+   "home": "SOU",
+   "away": "IPS",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 47,
+   "gameweek": 5,
+   "home": "TOT",
+   "away": "BRE",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 48,
+   "gameweek": 5,
+   "home": "CRY",
+   "away": "MUN",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 49,
+   "gameweek": 5,
+   "home": "BHA",
+   "away": "NFO",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 50,
+   "gameweek": 5,
+   "home": "MCI",
+   "away": "ARS",
+   "kickoff_epoch_s": 1788432000
+  },
+  {
+   "fixture_id": 51,
+   "gameweek": 6,
+   "home": "NEW",
+   "away": "MCI",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 52,
+   "gameweek": 6,
+   "home": "ARS",
+   "away": "LEI",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 53,
+   "gameweek": 6,
+   "home": "BRE",
+   "away": "WHU",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 54,
+   "gameweek": 6,
+   "home": "CHE",
+   "away": "BHA",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 55,
+   "gameweek": 6,
+   "home": "EVE",
+   "away": "CRY",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 56,
+   "gameweek": 6,
+   "home": "NFO",
+   "away": "FUL",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 57,
+   "gameweek": 6,
+   "home": "WOL",
+   "away": "LIV",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 58,
+   "gameweek": 6,
+   "home": "IPS",
+   "away": "AVL",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 59,
+   "gameweek": 6,
+   "home": "MUN",
+   "away": "TOT",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 60,
+   "gameweek": 6,
+   "home": "BOU",
+   "away": "SOU",
+   "kickoff_epoch_s": 1789036800
+  },
+  {
+   "fixture_id": 61,
+   "gameweek": 7,
+   "home": "CRY",
+   "away": "LIV",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 62,
+   "gameweek": 7,
+   "home": "ARS",
+   "away": "SOU",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 63,
+   "gameweek": 7,
+   "home": "BRE",
+   "away": "WOL",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 64,
+   "gameweek": 7,
+   "home": "LEI",
+   "away": "BOU",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 65,
+   "gameweek": 7,
+   "home": "MCI",
+   "away": "FUL",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 66,
+   "gameweek": 7,
+   "home": "WHU",
+   "away": "IPS",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 67,
+   "gameweek": 7,
+   "home": "EVE",
+   "away": "NEW",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 68,
+   "gameweek": 7,
+   "home": "AVL",
+   "away": "MUN",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 69,
+   "gameweek": 7,
+   "home": "CHE",
+   "away": "NFO",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 70,
+   "gameweek": 7,
+   "home": "BHA",
+   "away": "TOT",
+   "kickoff_epoch_s": 1789641600
+  },
+  {
+   "fixture_id": 71,
+   "gameweek": 8,
+   "home": "TOT",
+   "away": "WHU",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 72,
+   "gameweek": 8,
+   "home": "FUL",
+   "away": "AVL",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 73,
+   "gameweek": 8,
+   "home": "IPS",
+   "away": "EVE",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 74,
+   "gameweek": 8,
+   "home": "MUN",
+   "away": "BRE",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 75,
+   "gameweek": 8,
+   "home": "NEW",
+   "away": "BHA",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 76,
+   "gameweek": 8,
+   "home": "SOU",
+   "away": "LEI",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 77,
+   "gameweek": 8,
+   "home": "BOU",
+   "away": "ARS",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 78,
+   "gameweek": 8,
+   "home": "WOL",
+   "away": "MCI",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 79,
+   "gameweek": 8,
+   "home": "LIV",
+   "away": "CHE",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 80,
+   "gameweek": 8,
+   "home": "NFO",
+   "away": "CRY",
+   "kickoff_epoch_s": 1790246400
+  },
+  {
+   "fixture_id": 81,
+   "gameweek": 9,
+   "home": "LEI",
+   "away": "NFO",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 82,
+   "gameweek": 9,
+   "home": "AVL",
+   "away": "BOU",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 83,
+   "gameweek": 9,
+   "home": "BRE",
+   "away": "IPS",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 84,
+   "gameweek": 9,
+   "home": "BHA",
+   "away": "WOL",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 85,
+   "gameweek": 9,
+   "home": "MCI",
+   "away": "SOU",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 86,
+   "gameweek": 9,
+   "home": "EVE",
+   "away": "FUL",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 87,
+   "gameweek": 9,
+   "home": "CHE",
+   "away": "NEW",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 88,
+   "gameweek": 9,
+   "home": "CRY",
+   "away": "TOT",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 89,
+   "gameweek": 9,
+   "home": "WHU",
+   "away": "MUN",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 90,
+   "gameweek": 9,
+   "home": "ARS",
+   "away": "LIV",
+   "kickoff_epoch_s": 1790851200
+  },
+  {
+   "fixture_id": 91,
+   "gameweek": 10,
+   "home": "NEW",
+   "away": "ARS",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 92,
+   "gameweek": 10,
+   "home": "BOU",
+   "away": "MCI",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 93,
+   "gameweek": 10,
+   "home": "IPS",
+   "away": "LEI",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 94,
+   "gameweek": 10,
+   "home": "LIV",
+   "away": "BHA",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 95,
+   "gameweek": 10,
+   "home": "NFO",
+   "away": "WHU",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 96,
+   "gameweek": 10,
+   "home": "SOU",
+   "away": "EVE",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 97,
+   "gameweek": 10,
+   "home": "WOL",
+   "away": "CRY",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 98,
+   "gameweek": 10,
+   "home": "TOT",
+   "away": "AVL",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 99,
+   "gameweek": 10,
+   "home": "MUN",
+   "away": "CHE",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 100,
+   "gameweek": 10,
+   "home": "FUL",
+   "away": "BRE",
+   "kickoff_epoch_s": 1791456000
+  },
+  {
+   "fixture_id": 101,
+   "gameweek": 11,
+   "home": "BRE",
+   "away": "BOU",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 102,
+   "gameweek": 11,
+   "home": "CRY",
+   "away": "FUL",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 103,
+   "gameweek": 11,
+   "home": "WHU",
+   "away": "EVE",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 104,
+   "gameweek": 11,
+   "home": "WOL",
+   "away": "SOU",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 105,
+   "gameweek": 11,
+   "home": "BHA",
+   "away": "MCI",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 106,
+   "gameweek": 11,
+   "home": "LIV",
+   "away": "AVL",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 107,
+   "gameweek": 11,
+   "home": "MUN",
+   "away": "LEI",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 108,
+   "gameweek": 11,
+   "home": "NFO",
+   "away": "NEW",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 109,
+   "gameweek": 11,
+   "home": "TOT",
+   "away": "IPS",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 110,
+   "gameweek": 11,
+   "home": "CHE",
+   "away": "ARS",
+   "kickoff_epoch_s": 1792060800
+  },
+  {
+   "fixture_id": 111,
+   "gameweek": 12,
+   "home": "LEI",
+   "away": "CHE",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 112,
+   "gameweek": 12,
+   "home": "ARS",
+   "away": "NFO",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 113,
+   "gameweek": 12,
+   "home": "AVL",
+   "away": "CRY",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 114,
+   "gameweek": 12,
+   "home": "BOU",
+   "away": "BHA",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 115,
+   "gameweek": 12,
+   "home": "EVE",
+   "away": "BRE",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 116,
+   "gameweek": 12,
+   "home": "FUL",
+   "away": "WOL",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 117,
+   "gameweek": 12,
+   "home": "MCI",
+   "away": "TOT",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 118,
+   "gameweek": 12,
+   "home": "SOU",
+   "away": "LIV",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 119,
+   "gameweek": 12,
+   "home": "IPS",
+   "away": "MUN",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 120,
+   "gameweek": 12,
+   "home": "NEW",
+   "away": "WHU",
+   "kickoff_epoch_s": 1792665600
+  },
+  {
+   "fixture_id": 121,
+   "gameweek": 13,
+   "home": "BHA",
+   "away": "SOU",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 122,
+   "gameweek": 13,
+   "home": "BRE",
+   "away": "LEI",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 123,
+   "gameweek": 13,
+   "home": "CRY",
+   "away": "NEW",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 124,
+   "gameweek": 13,
+   "home": "NFO",
+   "away": "IPS",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 125,
+   "gameweek": 13,
+   "home": "WOL",
+   "away": "BOU",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 126,
+   "gameweek": 13,
+   "home": "WHU",
+   "away": "ARS",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 127,
+   "gameweek": 13,
+   "home": "CHE",
+   "away": "AVL",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 128,
+   "gameweek": 13,
+   "home": "MUN",
+   "away": "EVE",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 129,
+   "gameweek": 13,
+   "home": "TOT",
+   "away": "FUL",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 130,
+   "gameweek": 13,
+   "home": "LIV",
+   "away": "MCI",
+   "kickoff_epoch_s": 1793270400
+  },
+  {
+   "fixture_id": 131,
+   "gameweek": 14,
+   "home": "IPS",
+   "away": "CRY",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 132,
+   "gameweek": 14,
+   "home": "LEI",
+   "away": "WHU",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 133,
+   "gameweek": 14,
+   "home": "EVE",
+   "away": "WOL",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 134,
+   "gameweek": 14,
+   "home": "MCI",
+   "away": "NFO",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 135,
+   "gameweek": 14,
+   "home": "NEW",
+   "away": "LIV",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 136,
+   "gameweek": 14,
+   "home": "SOU",
+   "away": "CHE",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 137,
+   "gameweek": 14,
+   "home": "ARS",
+   "away": "MUN",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 138,
+   "gameweek": 14,
+   "home": "AVL",
+   "away": "BRE",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 139,
+   "gameweek": 14,
+   "home": "FUL",
+   "away": "BHA",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 140,
+   "gameweek": 14,
+   "home": "BOU",
+   "away": "TOT",
+   "kickoff_epoch_s": 1793875200
+  },
+  {
+   "fixture_id": 141,
+   "gameweek": 15,
+   "home": "AVL",
+   "away": "SOU",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 142,
+   "gameweek": 15,
+   "home": "BRE",
+   "away": "NEW",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 143,
+   "gameweek": 15,
+   "home": "CRY",
+   "away": "MCI",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 144,
+   "gameweek": 15,
+   "home": "MUN",
+   "away": "NFO",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 145,
+   "gameweek": 15,
+   "home": "FUL",
+   "away": "ARS",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 146,
+   "gameweek": 15,
+   "home": "IPS",
+   "away": "BOU",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 147,
+   "gameweek": 15,
+   "home": "LEI",
+   "away": "BHA",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 148,
+   "gameweek": 15,
+   "home": "TOT",
+   "away": "CHE",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 149,
+   "gameweek": 15,
+   "home": "WHU",
+   "away": "WOL",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 150,
+   "gameweek": 15,
+   "home": "EVE",
+   "away": "LIV",
+   "kickoff_epoch_s": 1794480000
+  },
+  {
+   "fixture_id": 151,
+   "gameweek": 16,
+   "home": "ARS",
+   "away": "EVE",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 152,
+   "gameweek": 16,
+   "home": "LIV",
+   "away": "FUL",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 153,
+   "gameweek": 16,
+   "home": "NEW",
+   "away": "LEI",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 154,
+   "gameweek": 16,
+   "home": "WOL",
+   "away": "IPS",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 155,
+   "gameweek": 16,
+   "home": "NFO",
+   "away": "AVL",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 156,
+   "gameweek": 16,
+   "home": "BHA",
+   "away": "CRY",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 157,
+   "gameweek": 16,
+   "home": "MCI",
+   "away": "MUN",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 158,
+   "gameweek": 16,
+   "home": "CHE",
+   "away": "BRE",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 159,
+   "gameweek": 16,
+   "home": "SOU",
+   "away": "TOT",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 160,
+   "gameweek": 16,
+   "home": "BOU",
+   "away": "WHU",
+   "kickoff_epoch_s": 1795084800
+  },
+  {
+   "fixture_id": 161,
+   "gameweek": 17,
+   "home": "AVL",
+   "away": "MCI",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 162,
+   "gameweek": 17,
+   "home": "BRE",
+   "away": "NFO",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 163,
+   "gameweek": 17,
+   "home": "IPS",
+   "away": "NEW",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 164,
+   "gameweek": 17,
+   "home": "WHU",
+   "away": "BHA",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 165,
+   "gameweek": 17,
+   "home": "CRY",
+   "away": "ARS",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 166,
+   "gameweek": 17,
+   "home": "EVE",
+   "away": "CHE",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 167,
+   "gameweek": 17,
+   "home": "FUL",
+   "away": "SOU",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 168,
+   "gameweek": 17,
+   "home": "LEI",
+   "away": "WOL",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 169,
+   "gameweek": 17,
+   "home": "MUN",
+   "away": "BOU",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 170,
+   "gameweek": 17,
+   "home": "TOT",
+   "away": "LIV",
+   "kickoff_epoch_s": 1795689600
+  },
+  {
+   "fixture_id": 171,
+   "gameweek": 18,
+   "home": "MCI",
+   "away": "EVE",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 172,
+   "gameweek": 18,
+   "home": "BOU",
+   "away": "CRY",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 173,
+   "gameweek": 18,
+   "home": "CHE",
+   "away": "FUL",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 174,
+   "gameweek": 18,
+   "home": "NEW",
+   "away": "AVL",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 175,
+   "gameweek": 18,
+   "home": "NFO",
+   "away": "TOT",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 176,
+   "gameweek": 18,
+   "home": "SOU",
+   "away": "WHU",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 177,
+   "gameweek": 18,
+   "home": "WOL",
+   "away": "MUN",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 178,
+   "gameweek": 18,
+   "home": "LIV",
+   "away": "LEI",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 179,
+   "gameweek": 18,
+   "home": "BHA",
+   "away": "BRE",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 180,
+   "gameweek": 18,
+   "home": "ARS",
+   "away": "IPS",
+   "kickoff_epoch_s": 1796294400
+  },
+  {
+   "fixture_id": 181,
+   "gameweek": 19,
+   "home": "LEI",
+   "away": "MCI",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 182,
+   "gameweek": 19,
+   "home": "CRY",
+   "away": "SOU",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 183,
+   "gameweek": 19,
+   "home": "EVE",
+   "away": "NFO",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 184,
+   "gameweek": 19,
+   "home": "FUL",
+   "away": "BOU",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 185,
+   "gameweek": 19,
+   "home": "TOT",
+   "away": "WOL",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 186,
+   "gameweek": 19,
+   "home": "WHU",
+   "away": "LIV",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 187,
+   "gameweek": 19,
+   "home": "AVL",
+   "away": "BHA",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 188,
+   "gameweek": 19,
+   "home": "IPS",
+   "away": "CHE",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 189,
+   "gameweek": 19,
+   "home": "MUN",
+   "away": "NEW",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 190,
+   "gameweek": 19,
+   "home": "BRE",
+   "away": "ARS",
+   "kickoff_epoch_s": 1796899200
+  },
+  {
+   "fixture_id": 191,
+   "gameweek": 20,
+   "home": "TOT",
+   "away": "NEW",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 192,
+   "gameweek": 20,
+   "home": "AVL",
+   "away": "LEI",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 193,
+   "gameweek": 20,
+   "home": "BOU",
+   "away": "EVE",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 194,
+   "gameweek": 20,
+   "home": "CRY",
+   "away": "CHE",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 195,
+   "gameweek": 20,
+   "home": "MCI",
+   "away": "WHU",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 196,
+   "gameweek": 20,
+   "home": "SOU",
+   "away": "BRE",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 197,
+   "gameweek": 20,
+   "home": "BHA",
+   "away": "ARS",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 198,
+   "gameweek": 20,
+   "home": "FUL",
+   "away": "IPS",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 199,
+   "gameweek": 20,
+   "home": "LIV",
+   "away": "MUN",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 200,
+   "gameweek": 20,
+   "home": "WOL",
+   "away": "NFO",
+   "kickoff_epoch_s": 1797504000
+  },
+  {
+   "fixture_id": 201,
+   "gameweek": 21,
+   "home": "BRE",
+   "away": "MCI",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 202,
+   "gameweek": 21,
+   "home": "CHE",
+   "away": "BOU",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 203,
+   "gameweek": 21,
+   "home": "WHU",
+   "away": "FUL",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 204,
+   "gameweek": 21,
+   "home": "NFO",
+   "away": "LIV",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 205,
+   "gameweek": 21,
+   "home": "EVE",
+   "away": "AVL",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 206,
+   "gameweek": 21,
+   "home": "LEI",
+   "away": "CRY",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 207,
+   "gameweek": 21,
+   "home": "NEW",
+   "away": "WOL",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 208,
+   "gameweek": 21,
+   "home": "ARS",
+   "away": "TOT",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 209,
+   "gameweek": 21,
+   "home": "IPS",
+   "away": "BHA",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 210,
+   "gameweek": 21,
+   "home": "MUN",
+   "away": "SOU",
+   "kickoff_epoch_s": 1798108800
+  },
+  {
+   "fixture_id": 211,
+   "gameweek": 22,
+   "home": "NEW",
+   "away": "BOU",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 212,
+   "gameweek": 22,
+   "home": "BRE",
+   "away": "LIV",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 213,
+   "gameweek": 22,
+   "home": "LEI",
+   "away": "FUL",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 214,
+   "gameweek": 22,
+   "home": "WHU",
+   "away": "CRY",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 215,
+   "gameweek": 22,
+   "home": "ARS",
+   "away": "AVL",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 216,
+   "gameweek": 22,
+   "home": "EVE",
+   "away": "TOT",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 217,
+   "gameweek": 22,
+   "home": "MUN",
+   "away": "BHA",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 218,
+   "gameweek": 22,
+   "home": "NFO",
+   "away": "SOU",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 219,
+   "gameweek": 22,
+   "home": "IPS",
+   "away": "MCI",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 220,
+   "gameweek": 22,
+   "home": "CHE",
+   "away": "WOL",
+   "kickoff_epoch_s": 1798713600
+  },
+  {
+   "fixture_id": 221,
+   "gameweek": 23,
+   "home": "BOU",
+   "away": "NFO",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 222,
+   "gameweek": 23,
+   "home": "BHA",
+   "away": "EVE",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 223,
+   "gameweek": 23,
+   "home": "LIV",
+   "away": "IPS",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 224,
+   "gameweek": 23,
+   "home": "SOU",
+   "away": "NEW",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 225,
+   "gameweek": 23,
+   "home": "WOL",
+   "away": "ARS",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 226,
+   "gameweek": 23,
+   "home": "MCI",
+   "away": "CHE",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 227,
+   "gameweek": 23,
+   "home": "CRY",
+   "away": "BRE",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 228,
+   "gameweek": 23,
+   "home": "TOT",
+   "away": "LEI",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 229,
+   "gameweek": 23,
+   "home": "AVL",
+   "away": "WHU",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 230,
+   "gameweek": 23,
+   "home": "FUL",
+   "away": "MUN",
+   "kickoff_epoch_s": 1799318400
+  },
+  {
+   "fixture_id": 231,
+   "gameweek": 24,
+   "home": "NFO",
+   "away": "BHA",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 232,
+   "gameweek": 24,
+   "home": "BOU",
+   "away": "LIV",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 233,
+   "gameweek": 24,
+   "home": "EVE",
+   "away": "LEI",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 234,
+   "gameweek": 24,
+   "home": "IPS",
+   "away": "SOU",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 235,
+   "gameweek": 24,
+   "home": "NEW",
+   "away": "FUL",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 236,
+   "gameweek": 24,
+   "home": "WOL",
+   "away": "AVL",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 237,
+   "gameweek": 24,
+   "home": "BRE",
+   "away": "TOT",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 238,
+   "gameweek": 24,
+   "home": "MUN",
+   "away": "CRY",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 239,
+   "gameweek": 24,
+   "home": "ARS",
+   "away": "MCI",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 240,
+   "gameweek": 24,
+   "home": "CHE",
+   "away": "WHU",
+   "kickoff_epoch_s": 1799923200
+  },
+  {
+   "fixture_id": 241,
+   "gameweek": 25,
+   "home": "BHA",
+   "away": "CHE",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 242,
+   "gameweek": 25,
+   "home": "LEI",
+   "away": "ARS",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 243,
+   "gameweek": 25,
+   "home": "AVL",
+   "away": "IPS",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 244,
+   "gameweek": 25,
+   "home": "FUL",
+   "away": "NFO",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 245,
+   "gameweek": 25,
+   "home": "MCI",
+   "away": "NEW",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 246,
+   "gameweek": 25,
+   "home": "SOU",
+   "away": "BOU",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 247,
+   "gameweek": 25,
+   "home": "WHU",
+   "away": "BRE",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 248,
+   "gameweek": 25,
+   "home": "CRY",
+   "away": "EVE",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 249,
+   "gameweek": 25,
+   "home": "LIV",
+   "away": "WOL",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 250,
+   "gameweek": 25,
+   "home": "TOT",
+   "away": "MUN",
+   "kickoff_epoch_s": 1800528000
+  },
+  {
+   "fixture_id": 251,
+   "gameweek": 26,
+   "home": "AVL",
+   "away": "LIV",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 252,
+   "gameweek": 26,
+   "home": "LEI",
+   "away": "BRE",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 253,
+   "gameweek": 26,
+   "home": "EVE",
+   "away": "MUN",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 254,
+   "gameweek": 26,
+   "home": "ARS",
+   "away": "WHU",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 255,
+   "gameweek": 26,
+   "home": "BOU",
+   "away": "WOL",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 256,
+   "gameweek": 26,
+   "home": "FUL",
+   "away": "CRY",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 257,
+   "gameweek": 26,
+   "home": "IPS",
+   "away": "TOT",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 258,
+   "gameweek": 26,
+   "home": "SOU",
+   "away": "BHA",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 259,
+   "gameweek": 26,
+   "home": "NEW",
+   "away": "NFO",
+   "kickoff_epoch_s": 1801132800
+  },
+  {
+   "fixture_id": 260,
+   "gameweek": 27,
+   "home": "AVL",
+   "away": "CHE",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 261,
+   "gameweek": 27,
+   "home": "MCI",
+   "away": "LIV",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 262,
+   "gameweek": 27,
+   "home": "BHA",
+   "away": "BOU",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 263,
+   "gameweek": 27,
+   "home": "WOL",
+   "away": "FUL",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 264,
+   "gameweek": 27,
+   "home": "BRE",
+   "away": "EVE",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 265,
+   "gameweek": 27,
+   "home": "MUN",
+   "away": "IPS",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 266,
+   "gameweek": 27,
+   "home": "NFO",
+   "away": "ARS",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 267,
+   "gameweek": 27,
+   "home": "WHU",
+   "away": "LEI",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 268,
+   "gameweek": 27,
+   "home": "SOU",
+   "away": "CRY",
+   "kickoff_epoch_s": 1801737600
+  },
+  {
+   "fixture_id": 269,
+   "gameweek": 28,
+   "home": "CRY",
+   "away": "AVL",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 270,
+   "gameweek": 28,
+   "home": "CHE",
+   "away": "SOU",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 271,
+   "gameweek": 28,
+   "home": "TOT",
+   "away": "MCI",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 272,
+   "gameweek": 28,
+   "home": "LIV",
+   "away": "NEW",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 273,
+   "gameweek": 28,
+   "home": "BHA",
+   "away": "FUL",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 274,
+   "gameweek": 28,
+   "home": "WOL",
+   "away": "EVE",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 275,
+   "gameweek": 28,
+   "home": "MUN",
+   "away": "ARS",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 276,
+   "gameweek": 28,
+   "home": "IPS",
+   "away": "NFO",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 277,
+   "gameweek": 28,
+   "home": "BOU",
+   "away": "BRE",
+   "kickoff_epoch_s": 1802342400
+  },
+  {
+   "fixture_id": 278,
+   "gameweek": 29,
+   "home": "NFO",
+   "away": "MCI",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 279,
+   "gameweek": 29,
+   "home": "CRY",
+   "away": "IPS",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 280,
+   "gameweek": 29,
+   "home": "LIV",
+   "away": "SOU",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 281,
+   "gameweek": 29,
+   "home": "BRE",
+   "away": "AVL",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 282,
+   "gameweek": 29,
+   "home": "CHE",
+   "away": "LEI",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 283,
+   "gameweek": 29,
+   "home": "TOT",
+   "away": "BOU",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 284,
+   "gameweek": 29,
+   "home": "WHU",
+   "away": "NEW",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 285,
+   "gameweek": 29,
+   "home": "ARS",
+   "away": "FUL",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 286,
+   "gameweek": 29,
+   "home": "MUN",
+   "away": "WOL",
+   "kickoff_epoch_s": 1802947200
+  },
+  {
+   "fixture_id": 287,
+   "gameweek": 30,
+   "home": "EVE",
+   "away": "WHU",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 288,
+   "gameweek": 30,
+   "home": "MCI",
+   "away": "BHA",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 289,
+   "gameweek": 30,
+   "home": "SOU",
+   "away": "WOL",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 290,
+   "gameweek": 30,
+   "home": "ARS",
+   "away": "CHE",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 291,
+   "gameweek": 30,
+   "home": "FUL",
+   "away": "TOT",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 292,
+   "gameweek": 30,
+   "home": "LEI",
+   "away": "MUN",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 293,
+   "gameweek": 30,
+   "home": "BOU",
+   "away": "IPS",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 294,
+   "gameweek": 30,
+   "home": "NEW",
+   "away": "BRE",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 295,
+   "gameweek": 30,
+   "home": "AVL",
+   "away": "NFO",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 296,
+   "gameweek": 30,
+   "home": "LIV",
+   "away": "CRY",
+   "kickoff_epoch_s": 1803552000
+  },
+  {
+   "fixture_id": 297,
+   "gameweek": 31,
+   "home": "WOL",
+   "away": "WHU",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 298,
+   "gameweek": 31,
+   "home": "NFO",
+   "away": "MUN",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 299,
+   "gameweek": 31,
+   "home": "BHA",
+   "away": "AVL",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 300,
+   "gameweek": 31,
+   "home": "MCI",
+   "away": "LEI",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 301,
+   "gameweek": 31,
+   "home": "LIV",
+   "away": "EVE",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 302,
+   "gameweek": 31,
+   "home": "CHE",
+   "away": "TOT",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 303,
+   "gameweek": 31,
+   "home": "ARS",
+   "away": "BRE",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 304,
+   "gameweek": 31,
+   "home": "BOU",
+   "away": "FUL",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 305,
+   "gameweek": 31,
+   "home": "NEW",
+   "away": "CRY",
+   "kickoff_epoch_s": 1804156800
+  },
+  {
+   "fixture_id": 306,
+   "gameweek": 32,
+   "home": "EVE",
+   "away": "ARS",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 307,
+   "gameweek": 32,
+   "home": "CRY",
+   "away": "BHA",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 308,
+   "gameweek": 32,
+   "home": "IPS",
+   "away": "WOL",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 309,
+   "gameweek": 32,
+   "home": "WHU",
+   "away": "BOU",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 310,
+   "gameweek": 32,
+   "home": "BRE",
+   "away": "CHE",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 311,
+   "gameweek": 32,
+   "home": "FUL",
+   "away": "LIV",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 312,
+   "gameweek": 32,
+   "home": "TOT",
+   "away": "SOU",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 313,
+   "gameweek": 32,
+   "home": "MUN",
+   "away": "MCI",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 314,
+   "gameweek": 32,
+   "home": "LEI",
+   "away": "NEW",
+   "kickoff_epoch_s": 1804761600
+  },
+  {
+   "fixture_id": 315,
+   "gameweek": 33,
+   "home": "MCI",
+   "away": "CRY",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 316,
+   "gameweek": 33,
+   "home": "BHA",
+   "away": "LEI",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 317,
+   "gameweek": 33,
+   "home": "NFO",
+   "away": "EVE",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 318,
+   "gameweek": 33,
+   "home": "SOU",
+   "away": "AVL",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 319,
+   "gameweek": 33,
+   "home": "CHE",
+   "away": "IPS",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 320,
+   "gameweek": 33,
+   "home": "LIV",
+   "away": "WHU",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 321,
+   "gameweek": 33,
+   "home": "WOL",
+   "away": "TOT",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 322,
+   "gameweek": 33,
+   "home": "NEW",
+   "away": "MUN",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 323,
+   "gameweek": 33,
+   "home": "ARS",
+   "away": "BOU",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 324,
+   "gameweek": 33,
+   "home": "BRE",
+   "away": "FUL",
+   "kickoff_epoch_s": 1805366400
+  },
+  {
+   "fixture_id": 325,
+   "gameweek": 34,
+   "home": "BRE",
+   "away": "BHA",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 326,
+   "gameweek": 34,
+   "home": "CRY",
+   "away": "BOU",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 327,
+   "gameweek": 34,
+   "home": "EVE",
+   "away": "MCI",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 328,
+   "gameweek": 34,
+   "home": "WHU",
+   "away": "SOU",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 329,
+   "gameweek": 34,
+   "home": "AVL",
+   "away": "NEW",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 330,
+   "gameweek": 34,
+   "home": "FUL",
+   "away": "CHE",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 331,
+   "gameweek": 34,
+   "home": "IPS",
+   "away": "ARS",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 332,
+   "gameweek": 34,
+   "home": "LEI",
+   "away": "LIV",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 333,
+   "gameweek": 34,
+   "home": "TOT",
+   "away": "NFO",
+   "kickoff_epoch_s": 1805971200
+  },
+  {
+   "fixture_id": 334,
+   "gameweek": 35,
+   "home": "MCI",
+   "away": "AVL",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 335,
+   "gameweek": 35,
+   "home": "ARS",
+   "away": "CRY",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 336,
+   "gameweek": 35,
+   "home": "CHE",
+   "away": "EVE",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 337,
+   "gameweek": 35,
+   "home": "BHA",
+   "away": "WHU",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 338,
+   "gameweek": 35,
+   "home": "NEW",
+   "away": "IPS",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 339,
+   "gameweek": 35,
+   "home": "SOU",
+   "away": "FUL",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 340,
+   "gameweek": 35,
+   "home": "WOL",
+   "away": "LEI",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 341,
+   "gameweek": 35,
+   "home": "BOU",
+   "away": "MUN",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 342,
+   "gameweek": 35,
+   "home": "LIV",
+   "away": "TOT",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 343,
+   "gameweek": 35,
+   "home": "NFO",
+   "away": "BRE",
+   "kickoff_epoch_s": 1806576000
+  },
+  {
+   "fixture_id": 344,
+   "gameweek": 36,
+   "home": "MCI",
+   "away": "WOL",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 345,
+   "gameweek": 36,
+   "home": "AVL",
+   "away": "FUL",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 346,
+   "gameweek": 36,
+   "home": "EVE",
+   "away": "IPS",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 347,
+   "gameweek": 36,
+   "home": "LEI",
+   "away": "SOU",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 348,
+   "gameweek": 36,
+   "home": "BRE",
+   "away": "MUN",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 349,
+   "gameweek": 36,
+   "home": "BHA",
+   "away": "NEW",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 350,
+   "gameweek": 36,
+   "home": "WHU",
+   "away": "TOT",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 351,
+   "gameweek": 36,
+   "home": "CHE",
+   "away": "LIV",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 352,
+   "gameweek": 36,
+   "home": "CRY",
+   "away": "NFO",
+   "kickoff_epoch_s": 1807180800
+  },
+  {
+   "fixture_id": 353,
+   "gameweek": 37,
+   "home": "FUL",
+   "away": "EVE",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 354,
+   "gameweek": 37,
+   "home": "IPS",
+   "away": "BRE",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 355,
+   "gameweek": 37,
+   "home": "SOU",
+   "away": "MCI",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 356,
+   "gameweek": 37,
+   "home": "WOL",
+   "away": "BHA",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 357,
+   "gameweek": 37,
+   "home": "BOU",
+   "away": "AVL",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 358,
+   "gameweek": 37,
+   "home": "NEW",
+   "away": "CHE",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 359,
+   "gameweek": 37,
+   "home": "MUN",
+   "away": "WHU",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 360,
+   "gameweek": 37,
+   "home": "NFO",
+   "away": "LEI",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 361,
+   "gameweek": 37,
+   "home": "TOT",
+   "away": "CRY",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 362,
+   "gameweek": 37,
+   "home": "LIV",
+   "away": "ARS",
+   "kickoff_epoch_s": 1807785600
+  },
+  {
+   "fixture_id": 363,
+   "gameweek": 38,
+   "home": "AVL",
+   "away": "TOT",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 364,
+   "gameweek": 38,
+   "home": "CHE",
+   "away": "MUN",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 365,
+   "gameweek": 38,
+   "home": "EVE",
+   "away": "SOU",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 366,
+   "gameweek": 38,
+   "home": "WHU",
+   "away": "NFO",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 367,
+   "gameweek": 38,
+   "home": "LEI",
+   "away": "IPS",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 368,
+   "gameweek": 38,
+   "home": "ARS",
+   "away": "NEW",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 369,
+   "gameweek": 38,
+   "home": "BHA",
+   "away": "LIV",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 370,
+   "gameweek": 38,
+   "home": "CRY",
+   "away": "WOL",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 371,
+   "gameweek": 38,
+   "home": "MCI",
+   "away": "BOU",
+   "kickoff_epoch_s": 1808390400
+  },
+  {
+   "fixture_id": 372,
+   "gameweek": 39,
+   "home": "BOU",
+   "away": "LEI",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 373,
+   "gameweek": 39,
+   "home": "FUL",
+   "away": "MCI",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 374,
+   "gameweek": 39,
+   "home": "IPS",
+   "away": "WHU",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 375,
+   "gameweek": 39,
+   "home": "MUN",
+   "away": "AVL",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 376,
+   "gameweek": 39,
+   "home": "NEW",
+   "away": "EVE",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 377,
+   "gameweek": 39,
+   "home": "NFO",
+   "away": "CHE",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 378,
+   "gameweek": 39,
+   "home": "SOU",
+   "away": "ARS",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 379,
+   "gameweek": 39,
+   "home": "TOT",
+   "away": "BHA",
+   "kickoff_epoch_s": 1808995200
+  },
+  {
+   "fixture_id": 380,
+   "gameweek": 39,
+   "home": "WOL",
+   "away": "BRE",
+   "kickoff_epoch_s": 1808995200
+  }
+ ],
+ "results": [
+  {
+   "fixture_id": 1,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 2,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 3,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 4,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 5,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 6,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 7,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 8,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 9,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 10,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 11,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 12,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 13,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 14,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 15,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 16,
+   "home_goals": 4,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 17,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 18,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 19,
+   "home_goals": 2,
+   "away_goals": 6,
+   "final": true
+  },
+  {
+   "fixture_id": 20,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 21,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 22,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 23,
+   "home_goals": 2,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 24,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 25,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 26,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 27,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 28,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 29,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 30,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 31,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 32,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 33,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 34,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 35,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 36,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 37,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 38,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 39,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 40,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 41,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 42,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 43,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 44,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 45,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 46,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 47,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 48,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 49,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 50,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 51,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 52,
+   "home_goals": 4,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 53,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 54,
+   "home_goals": 4,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 55,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 56,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 57,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 58,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 59,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 60,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 61,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 62,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 63,
+   "home_goals": 5,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 64,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 65,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 66,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 67,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 68,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 69,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 70,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 71,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 72,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 73,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 74,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 75,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 76,
+   "home_goals": 2,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 77,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 78,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 79,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 80,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 81,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 82,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 83,
+   "home_goals": 4,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 84,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 85,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 86,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 87,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 88,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 89,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 90,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 91,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 92,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 93,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 94,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 95,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 96,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 97,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 98,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 99,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 100,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 101,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 102,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 103,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 104,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 105,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 106,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 107,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 108,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 109,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 110,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 111,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 112,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 113,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 114,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 115,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 116,
+   "home_goals": 1,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 117,
+   "home_goals": 0,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 118,
+   "home_goals": 2,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 119,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 120,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 121,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 122,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 123,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 124,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 125,
+   "home_goals": 2,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 126,
+   "home_goals": 2,
+   "away_goals": 5,
+   "final": true
+  },
+  {
+   "fixture_id": 127,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 128,
+   "home_goals": 4,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 129,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 130,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 131,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 132,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 133,
+   "home_goals": 4,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 134,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 135,
+   "home_goals": 3,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 136,
+   "home_goals": 1,
+   "away_goals": 5,
+   "final": true
+  },
+  {
+   "fixture_id": 137,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 138,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 139,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 140,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 141,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 142,
+   "home_goals": 4,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 143,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 144,
+   "home_goals": 2,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 145,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 146,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 147,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 148,
+   "home_goals": 3,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 149,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 150,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 151,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 152,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 153,
+   "home_goals": 4,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 154,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 155,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 156,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 157,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 158,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 159,
+   "home_goals": 0,
+   "away_goals": 5,
+   "final": true
+  },
+  {
+   "fixture_id": 160,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 161,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 162,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 163,
+   "home_goals": 0,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 164,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 165,
+   "home_goals": 1,
+   "away_goals": 5,
+   "final": true
+  },
+  {
+   "fixture_id": 166,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 167,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 168,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 169,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 170,
+   "home_goals": 3,
+   "away_goals": 6,
+   "final": true
+  },
+  {
+   "fixture_id": 171,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 172,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 173,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 174,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 175,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 176,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 177,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 178,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 179,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 180,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 181,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 182,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 183,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 184,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 185,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 186,
+   "home_goals": 0,
+   "away_goals": 5,
+   "final": true
+  },
+  {
+   "fixture_id": 187,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 188,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 189,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 190,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 191,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 192,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 193,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 194,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 195,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 196,
+   "home_goals": 0,
+   "away_goals": 5,
+   "final": true
+  },
+  {
+   "fixture_id": 197,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 198,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 199,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 200,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 201,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 202,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 203,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 204,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 205,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 206,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 207,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 208,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 209,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 210,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 211,
+   "home_goals": 1,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 212,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 213,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 214,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 215,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 216,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 217,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 218,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 219,
+   "home_goals": 0,
+   "away_goals": 6,
+   "final": true
+  },
+  {
+   "fixture_id": 220,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 221,
+   "home_goals": 5,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 222,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 223,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 224,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 225,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 226,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 227,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 228,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 229,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 230,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 231,
+   "home_goals": 7,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 232,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 233,
+   "home_goals": 4,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 234,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 235,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 236,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 237,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 238,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 239,
+   "home_goals": 5,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 240,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 241,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 242,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 243,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 244,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 245,
+   "home_goals": 4,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 246,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 247,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 248,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 249,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 250,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 251,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 252,
+   "home_goals": 0,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 253,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 254,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 255,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 256,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 257,
+   "home_goals": 1,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 258,
+   "home_goals": 0,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 259,
+   "home_goals": 4,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 260,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 261,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 262,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 263,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 264,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 265,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 266,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 267,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 268,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 269,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 270,
+   "home_goals": 4,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 271,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 272,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 273,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 274,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 275,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 276,
+   "home_goals": 2,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 277,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 278,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 279,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 280,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 281,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 282,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 283,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 284,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 285,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 286,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 287,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 288,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 289,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 290,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 291,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 292,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 293,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 294,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 295,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 296,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 297,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 298,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 299,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 300,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 301,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 302,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 303,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 304,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 305,
+   "home_goals": 5,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 306,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 307,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 308,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 309,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 310,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 311,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 312,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 313,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 314,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 315,
+   "home_goals": 5,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 316,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 317,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 318,
+   "home_goals": 0,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 319,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 320,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 321,
+   "home_goals": 4,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 322,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 323,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 324,
+   "home_goals": 2,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 325,
+   "home_goals": 4,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 326,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 327,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 328,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 329,
+   "home_goals": 4,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 330,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 331,
+   "home_goals": 0,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 332,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 333,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 334,
+   "home_goals": 2,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 335,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 336,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 337,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 338,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 339,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 340,
+   "home_goals": 3,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 341,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 342,
+   "home_goals": 5,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 343,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 344,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 345,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 346,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 347,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 348,
+   "home_goals": 4,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 349,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 350,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 351,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 352,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 353,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 354,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 355,
+   "home_goals": 0,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 356,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 357,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 358,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 359,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 360,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 361,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 362,
+   "home_goals": 2,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 363,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 364,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 365,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 366,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 367,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 368,
+   "home_goals": 1,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 369,
+   "home_goals": 3,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 370,
+   "home_goals": 4,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 371,
+   "home_goals": 3,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 372,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 373,
+   "home_goals": 0,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 374,
+   "home_goals": 1,
+   "away_goals": 3,
+   "final": true
+  },
+  {
+   "fixture_id": 375,
+   "home_goals": 2,
+   "away_goals": 0,
+   "final": true
+  },
+  {
+   "fixture_id": 376,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 377,
+   "home_goals": 0,
+   "away_goals": 1,
+   "final": true
+  },
+  {
+   "fixture_id": 378,
+   "home_goals": 1,
+   "away_goals": 2,
+   "final": true
+  },
+  {
+   "fixture_id": 379,
+   "home_goals": 1,
+   "away_goals": 4,
+   "final": true
+  },
+  {
+   "fixture_id": 380,
+   "home_goals": 1,
+   "away_goals": 1,
+   "final": true
+  }
+ ]
+}

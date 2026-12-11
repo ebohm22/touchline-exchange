@@ -59,21 +59,26 @@ DividendFormula load_dividend_formula(const std::string& path) {
     return f;
 }
 
-StaticSeasonProvider load_static_season(const std::string& path) {
+SeasonData load_season_data(const std::string& path) {
     json j = read_json_file(path);
-    std::vector<Fixture> fixtures;
+    SeasonData data;
     for (const auto& f : j.value("fixtures", json::array())) {
-        fixtures.push_back(Fixture{f.at("fixture_id").get<std::uint64_t>(),
-                                   f.at("gameweek").get<std::uint32_t>(), f.at("home").get<std::string>(),
-                                   f.at("away").get<std::string>(),
-                                   f.at("kickoff_epoch_s").get<std::int64_t>()});
+        data.fixtures.push_back(Fixture{f.at("fixture_id").get<std::uint64_t>(),
+                                        f.at("gameweek").get<std::uint32_t>(),
+                                        f.at("home").get<std::string>(), f.at("away").get<std::string>(),
+                                        f.value("kickoff_epoch_s", std::int64_t{0})});
     }
-    std::vector<MatchResult> results;
     for (const auto& r : j.value("results", json::array())) {
-        results.push_back(MatchResult{r.at("fixture_id").get<std::uint64_t>(), r.at("home_goals").get<int>(),
-                                      r.at("away_goals").get<int>(), r.value("final", true)});
+        data.results.push_back(MatchResult{r.at("fixture_id").get<std::uint64_t>(),
+                                           r.at("home_goals").get<int>(), r.at("away_goals").get<int>(),
+                                           r.value("final", true)});
     }
-    return StaticSeasonProvider(std::move(fixtures), std::move(results));
+    return data;
+}
+
+StaticSeasonProvider load_static_season(const std::string& path) {
+    SeasonData data = load_season_data(path);
+    return StaticSeasonProvider(std::move(data.fixtures), std::move(data.results));
 }
 
 MarginConfig load_margin_config(const std::string& path) {

@@ -11,6 +11,7 @@
 
 #include "exchange/custody/listing_book.hpp"
 #include "exchange/observer/season_event.hpp"
+#include "exchange/sim/real_world.hpp"
 
 namespace exchange::sim {
 
@@ -133,13 +134,25 @@ std::int64_t season_start(const SeasonConfig& config) {
 
 }  // namespace
 
+std::unique_ptr<WorldSource> SeasonSimulator::make_world(const SeasonConfig& config, std::uint64_t seed,
+                                                        std::function<std::int64_t()> now) {
+    // Real-season replay when fixtures were supplied; otherwise the synthetic
+    // Elo world. Both are WorldSources the Application consumes as a plain
+    // SeasonProvider, so nothing downstream can tell which is running.
+    if (!config.real_fixtures.empty()) {
+        return std::make_unique<RealWorldProvider>(config.real_fixtures, config.real_results, config.world,
+                                                   std::move(now));
+    }
+    return std::make_unique<SyntheticWorldSimulator>(config.clubs, seed, config.world, std::move(now));
+}
+
 SeasonSimulator::SeasonSimulator(SeasonConfig config)
     : config_(apply_float_sizing(std::move(config))),
       seeds_(config_.seed),
       clock_(season_start(config_)),
-      world_(config_.clubs, seeds_.world(), config_.world, clock_.fn()),
-      app_(make_app_config(config_), world_, clock_.fn()) {
-    fixtures_ = world_.fixtures();
+      world_(make_world(config_, seeds_.world(), clock_.fn())),
+      app_(make_app_config(config_), *world_, clock_.fn()) {
+    fixtures_ = world_->fixtures();
 
     // Seed the shadow books and the tape with the listing itself: the house's
     // full IPO inventory rests at the opening price (wire id learned from the
@@ -212,6 +225,7 @@ void SeasonSimulator::record_initial_events() {
 custody::AccountId SeasonSimulator::account_of_owner(int shadow_owner) const {
     if (shadow_owner == kHouseOwner) return custody::HOUSE_ACCOUNT;
     if (shadow_owner == kMarketMakerOwner) return mm_ ? mm_->account_id : custody::NO_ACCOUNT;
+    if (is_human_owner(shadow_owner)) return humans_.at(human_index_of(shadow_owner)).account_id;
     // A liquidation order's resting window never outlives the single action
     // that placed it (liquidation_execute_order cancels any remainder before
     // returning), so no OTHER participant should ever cross it -- this branch
@@ -239,6 +253,9 @@ void SeasonSimulator::capture_ledger_truth(std::uint32_t gameweek, bool after_re
         truth.cash.emplace_back(bot.account_id, app_.ledger().cash(bot.account_id));
     }
     if (mm_) truth.cash.emplace_back(mm_->account_id, app_.ledger().cash(mm_->account_id));
+    for (const HumanParticipant& human : humans_) {
+        truth.cash.emplace_back(human.account_id, app_.ledger().cash(human.account_id));
+    }
     config_.ledger_truths->push_back(std::move(truth));
 }
 
@@ -249,8 +266,8 @@ std::vector<MarketObservation> SeasonSimulator::build_observations(const Bot& bo
     // Iterates the configured club list -- a FIXED order, never a hash map --
     // so every bot sees the same symbols in the same sequence every turn.
     const std::uint32_t last_gw =
-        config_.max_gameweeks == 0 ? world_.total_gameweeks()
-                                   : std::min(config_.max_gameweeks, world_.total_gameweeks());
+        config_.max_gameweeks == 0 ? world_->total_gameweeks()
+                                   : std::min(config_.max_gameweeks, world_->total_gameweeks());
     const std::int64_t now = clock_.now();
 
     std::vector<MarketObservation> observations;
@@ -540,8 +557,9 @@ void SeasonSimulator::execute_order(std::size_t bot_index, const OrderIntent& in
         if (fill.maker_id == 0) {
             // First trade against this symbol's house inventory: learn its
             // wire id. It must not collide with any order the harness routed.
-            if (order_records_.count(counterparty) != 0) {
-                throw std::runtime_error("sim: house-inventory fill counterparty is a bot order");
+            if (order_records_.count(counterparty) != 0 ||
+                human_order_index_.count(counterparty) != 0) {
+                throw std::runtime_error("sim: house-inventory fill counterparty is a tracked order");
             }
             const exchange::Side maker_side =
                 intent.side == exchange::Side::Buy ? exchange::Side::Sell : exchange::Side::Buy;
@@ -562,6 +580,11 @@ void SeasonSimulator::execute_order(std::size_t bot_index, const OrderIntent& in
             } else if (fill.maker_owner == kLiquidatorOwner) {
                 throw std::runtime_error(
                     "sim: a bot crossed a resting liquidation order -- invariant violated");
+            } else if (is_human_owner(fill.maker_owner)) {
+                // A bot crossed a human's resting order: drain the human's own
+                // maker-side frame, same shape as the MM's.
+                read_human_maker_fill(human_index_of(fill.maker_owner), fill.maker_id, order_id,
+                                      fill.price, fill.qty);
             } else if (fill.maker_owner != kHouseOwner) {
                 read_maker_fill(static_cast<std::size_t>(fill.maker_owner), fill.maker_id, order_id,
                                 fill.price, fill.qty);
@@ -687,11 +710,11 @@ void SeasonSimulator::apply_portfolio_frame(Bot& bot, const nlohmann::json& fram
 void SeasonSimulator::connect_and_sign_up_mm(unsigned short port) {
     if (!config_.market_maker) return;
     const std::uint32_t last_gw =
-        config_.max_gameweeks == 0 ? world_.total_gameweeks()
-                                   : std::min(config_.max_gameweeks, world_.total_gameweeks());
+        config_.max_gameweeks == 0 ? world_->total_gameweeks()
+                                   : std::min(config_.max_gameweeks, world_->total_gameweeks());
     mm_ = std::make_unique<MarketMakerParticipant>();
     mm_->client = std::make_unique<GatewayBotClient>(client_io_, port);
-    mm_->engine = std::make_unique<MarketMakerEngine>(*config_.market_maker, world_.fixtures(), last_gw,
+    mm_->engine = std::make_unique<MarketMakerEngine>(*config_.market_maker, world_->fixtures(), last_gw,
                                                       config_.verbose);
     mm_->client->send({{"type", "signup"}, {"broker_name", "MarketMaker"}});
     const nlohmann::json welcome = mm_->client->expect("welcome", "signing up the market maker");
@@ -801,7 +824,8 @@ void SeasonSimulator::liquidation_execute_order(custody::AccountId account,
         }
         const auto counterparty = taker_fill.at("counterparty_id").get<exchange::OrderId>();
         if (fill.maker_id == 0) {
-            if (order_records_.count(counterparty) != 0 || (mm_ && mm_->orders.count(counterparty) != 0)) {
+            if (order_records_.count(counterparty) != 0 || (mm_ && mm_->orders.count(counterparty) != 0) ||
+                human_order_index_.count(counterparty) != 0) {
                 throw std::runtime_error("sim: liquidation house-inventory fill counterparty is a tracked order");
             }
             if (!book.learn_maker_id(exchange::Side::Sell, fill.price, counterparty)) {
@@ -819,6 +843,9 @@ void SeasonSimulator::liquidation_execute_order(custody::AccountId account,
 
         if (fill.maker_owner == kMarketMakerOwner) {
             read_mm_maker_fill(fill.maker_id, order_id, fill.price, fill.qty, fill.maker_exhausted);
+        } else if (is_human_owner(fill.maker_owner)) {
+            read_human_maker_fill(human_index_of(fill.maker_owner), fill.maker_id, order_id, fill.price,
+                                  fill.qty);
         } else if (fill.maker_owner != kHouseOwner) {
             read_maker_fill(static_cast<std::size_t>(fill.maker_owner), fill.maker_id, order_id, fill.price,
                             fill.qty);
@@ -849,7 +876,13 @@ void SeasonSimulator::sync_target_portfolio(custody::AccountId account) {
             return;
         }
     }
-    throw std::runtime_error("sim: liquidation target account not found among bots/MM: " +
+    for (HumanParticipant& human : humans_) {
+        if (human.account_id == account) {
+            human_sync_portfolio(human);
+            return;
+        }
+    }
+    throw std::runtime_error("sim: liquidation target account not found among bots/MM/humans: " +
                              std::to_string(account));
 }
 
@@ -969,7 +1002,8 @@ void SeasonSimulator::mm_execute_order(const OrderIntent& intent) {
         }
         const auto counterparty = taker_fill.at("counterparty_id").get<exchange::OrderId>();
         if (fill.maker_id == 0) {
-            if (order_records_.count(counterparty) != 0 || mm_->orders.count(counterparty) != 0) {
+            if (order_records_.count(counterparty) != 0 || mm_->orders.count(counterparty) != 0 ||
+                human_order_index_.count(counterparty) != 0) {
                 throw std::runtime_error("sim: MM house-inventory fill counterparty is a tracked order");
             }
             const exchange::Side maker_side =
@@ -989,7 +1023,10 @@ void SeasonSimulator::mm_execute_order(const OrderIntent& intent) {
             throw std::runtime_error(
                 "sim: the market maker crossed a resting liquidation order -- invariant violated");
         }
-        if (fill.maker_owner != kHouseOwner) {
+        if (is_human_owner(fill.maker_owner)) {
+            read_human_maker_fill(human_index_of(fill.maker_owner), fill.maker_id, order_id, fill.price,
+                                  fill.qty);
+        } else if (fill.maker_owner != kHouseOwner) {
             read_maker_fill(static_cast<std::size_t>(fill.maker_owner), fill.maker_id, order_id, fill.price,
                             fill.qty);
         }
@@ -1036,6 +1073,323 @@ void SeasonSimulator::apply_mm_portfolio_frame(const nlohmann::json& frame) {
         const auto qty = row.at("qty").get<custody::Shares>();
         if (qty != 0) mm_->positions[row.at("symbol").get<custody::Symbol>()] = qty;
     }
+}
+
+// --- human players as lock-step participants (Phase 13) ---------------------
+//
+// A human is the third special participant shape: a real authenticated gateway
+// session driven by the orchestrator thread, one complete lock-step action per
+// command from the GameweekController. Every order is previewed against the
+// shadow book and every fill read by exact count, so the bots'/MM's own frame
+// accounting is untouched by a human trading in their midst. The one
+// behavioral difference from a bot shell: a human's invalid or unaffordable
+// order is an EXPECTED outcome returned to the UI, never a season-fatal shell
+// defect.
+
+std::size_t SeasonSimulator::human_join(const std::string& name, custody::Cents starting_cash) {
+    // Trusted in-process signup with the explicit onboarding amount (the wire
+    // protocol cannot express an amount, so no client can mint cash); the WS
+    // session then authenticates with the returned token -- the same
+    // credential path as any reconnecting broker, and every subsequent order
+    // flows through the ordinary gateway validation/reservation/attribution.
+    const custody::SignupResult result = app_.registry().signup(name, starting_cash);
+    HumanParticipant human;
+    human.name = name;
+    human.client = std::make_unique<GatewayBotClient>(client_io_, app_.server().order_entry_ws_port());
+    human.client->send({{"type", "authenticate"},
+                        {"account_id", result.account.id},
+                        {"token", result.token}});
+    human.client->expect("welcome", "authenticating human " + name);
+    human.account_id = result.account.id;
+    human.cash = starting_cash;
+    if (config_.recording != nullptr) {
+        config_.recording->append(observer::account_created_event(
+            clock_.now(), human.account_id, name, starting_cash, /*is_house=*/false));
+    }
+    humans_.push_back(std::move(human));
+    return humans_.size() - 1;
+}
+
+AccountView SeasonSimulator::build_human_view(const HumanParticipant& human) const {
+    AccountView view;
+    view.cash = human.cash;
+    view.positions = human.positions;
+    for (const auto& [id, order] : human.open_orders) {  // std::map: ascending id
+        view.open_orders.push_back(order);
+        if (order.side == exchange::Side::Buy) {
+            view.buy_exposure += custody::notional_cents(order.price, order.remaining);
+        } else {
+            view.open_sell_qty[order.symbol] += order.remaining;
+        }
+    }
+    if (config_.margin) {
+        for (const auto& club : config_.clubs) {
+            view.max_additional_short[club.symbol] = custody::max_additional_short(
+                app_.ledger(), app_.price_cache(), human.account_id, club.symbol, *config_.margin);
+        }
+    }
+    return view;
+}
+
+HumanOrderResult SeasonSimulator::human_submit(std::size_t human_index, const OrderIntent& intent) {
+    HumanParticipant& human = humans_.at(human_index);
+    HumanOrderResult out;
+    if (app_.margin_engine() != nullptr && app_.margin_engine()->is_insolvent(human.account_id)) {
+        out.reject_reason = "account_insolvent";
+        return out;
+    }
+    if (intent.qty <= 0 || intent.qty > exchange::MAX_QTY || intent.limit_price < 1 ||
+        intent.limit_price > exchange::MAX_PRICE || books_.count(intent.symbol) == 0) {
+        out.reject_reason = "invalid_order";
+        return out;
+    }
+    // The same shell discipline clamp_intent gives bots, surfaced as a reason
+    // instead of a silent clamp: buys must be covered by settled cash minus
+    // open buy commitments (the gateway deliberately does not margin-check
+    // buys), sells by held shares or margin headroom.
+    const AccountView view = build_human_view(human);
+    if (intent.side == exchange::Side::Buy) {
+        if (custody::notional_cents(intent.limit_price, intent.qty) > view.spendable()) {
+            out.reject_reason = "insufficient_cash";
+            return out;
+        }
+    } else if (intent.qty > view.sellable_or_shortable(intent.symbol)) {
+        out.reject_reason = config_.margin ? "insufficient_margin" : "insufficient_shares";
+        return out;
+    }
+
+    ShadowBook& book = books_.at(intent.symbol);
+    const std::vector<ShadowBook::Fill> expected =
+        book.preview(intent.side, exchange::OrderType::Limit, intent.limit_price, intent.qty);
+
+    human.client->send({{"type", "new_order"},
+                        {"symbol", intent.symbol},
+                        {"side", side_name(intent.side)},
+                        {"order_type", "limit"},
+                        {"price", intent.limit_price},
+                        {"qty", intent.qty}});
+    const nlohmann::json response = human.client->recv();
+    if (response.value("type", "") == "reject") {
+        // The engine never accepted it, so no fills follow and the shadow book
+        // is untouched -- report the gateway's reason back to the UI.
+        out.reject_reason = response.value("reason", "rejected");
+        return out;
+    }
+    if (response.value("type", "") != "ack") {
+        throw std::runtime_error("sim: human order expected ack, got: " + response.dump());
+    }
+    const auto order_id = response.at("order_id").get<exchange::OrderId>();
+    const int owner = human_owner_tag(human_index);
+
+    custody::Cents notional_sum = 0;
+    for (const ShadowBook::Fill& fill : expected) {
+        const bool self_trade = fill.maker_owner == owner;
+        if (self_trade) {
+            // Both sides belong to this human (they crossed their own resting
+            // order). The actor publishes the maker side first.
+            nlohmann::json maker_fill = human.client->expect("fill", "human self-trade maker side");
+            if (maker_fill.at("order_id").get<exchange::OrderId>() != fill.maker_id ||
+                maker_fill.at("counterparty_id").get<exchange::OrderId>() != order_id ||
+                maker_fill.at("price").get<exchange::Price>() != fill.price ||
+                maker_fill.at("qty").get<exchange::Qty>() != fill.qty) {
+                throw std::runtime_error("sim: human self-trade maker fill diverged from shadow book: " +
+                                         maker_fill.dump());
+            }
+            apply_human_portfolio_frame(human,
+                                        human.client->expect("portfolio", "human self-trade maker portfolio"));
+            reduce_human_open_order(human_index, fill.maker_id, fill.qty);
+        }
+
+        nlohmann::json taker_fill = human.client->expect("fill", human.name + " fill on " + intent.symbol);
+        if (taker_fill.at("order_id").get<exchange::OrderId>() != order_id ||
+            taker_fill.at("price").get<exchange::Price>() != fill.price ||
+            taker_fill.at("qty").get<exchange::Qty>() != fill.qty) {
+            throw std::runtime_error("sim: human fill diverged from shadow book prediction: " +
+                                     taker_fill.dump());
+        }
+        const auto counterparty = taker_fill.at("counterparty_id").get<exchange::OrderId>();
+        if (fill.maker_id == 0) {
+            if (order_records_.count(counterparty) != 0 || (mm_ && mm_->orders.count(counterparty) != 0) ||
+                human_order_index_.count(counterparty) != 0) {
+                throw std::runtime_error("sim: human house-inventory fill counterparty is a tracked order");
+            }
+            const exchange::Side maker_side =
+                intent.side == exchange::Side::Buy ? exchange::Side::Sell : exchange::Side::Buy;
+            if (!book.learn_maker_id(maker_side, fill.price, counterparty)) {
+                throw std::runtime_error("sim: no unidentified maker to learn at that level (human)");
+            }
+        } else if (counterparty != fill.maker_id) {
+            throw std::runtime_error("sim: human fill counterparty diverged from shadow book");
+        }
+        apply_human_portfolio_frame(human, human.client->expect("portfolio", "human post-fill portfolio"));
+        note_human_fill(human, intent.symbol, intent.side, fill.price, fill.qty);
+        record_trade(intent.symbol, fill.price, fill.qty, human.account_id, fill.maker_owner, intent.side);
+        out.filled += fill.qty;
+        notional_sum += custody::notional_cents(fill.price, fill.qty);
+
+        if (!self_trade) {
+            if (fill.maker_owner == kMarketMakerOwner) {
+                read_mm_maker_fill(fill.maker_id, order_id, fill.price, fill.qty, fill.maker_exhausted);
+            } else if (fill.maker_owner == kLiquidatorOwner) {
+                throw std::runtime_error(
+                    "sim: a human crossed a resting liquidation order -- invariant violated");
+            } else if (is_human_owner(fill.maker_owner)) {
+                read_human_maker_fill(human_index_of(fill.maker_owner), fill.maker_id, order_id, fill.price,
+                                      fill.qty);
+            } else if (fill.maker_owner != kHouseOwner) {
+                read_maker_fill(static_cast<std::size_t>(fill.maker_owner), fill.maker_id, order_id,
+                                fill.price, fill.qty);
+            }
+        }
+    }
+
+    const exchange::Qty rested = book.apply(order_id, owner, intent.side, exchange::OrderType::Limit,
+                                            intent.limit_price, intent.qty);
+    if (rested > 0) {
+        human.open_orders[order_id] =
+            OpenOrder{order_id, intent.symbol, intent.side, intent.limit_price, rested, tick_counter_};
+        human_order_index_[order_id] = human_index;
+    }
+    out.accepted = true;
+    out.order_id = order_id;
+    out.rested = rested;
+    out.notional = notional_sum;
+    if (out.filled > 0) out.avg_price = notional_sum / out.filled;
+
+    // The market maker reacts to the touched book exactly as it does after a
+    // bot's turn, so the human always faces a freshly re-quoted market.
+    if (mm_) mm_turn({intent.symbol});
+    return out;
+}
+
+bool SeasonSimulator::human_cancel(std::size_t human_index, exchange::OrderId order_id) {
+    HumanParticipant& human = humans_.at(human_index);
+    auto it = human.open_orders.find(order_id);
+    // Unknown or already-consumed id: a UI race (e.g. the order just filled),
+    // not a protocol defect -- report failure, don't abort the season.
+    if (it == human.open_orders.end()) return false;
+    const custody::Symbol symbol = it->second.symbol;
+    if (!books_.at(symbol).cancel(order_id)) {
+        throw std::runtime_error("sim: shadow book has no resting human order " + std::to_string(order_id));
+    }
+    human.open_orders.erase(it);
+    human_order_index_.erase(order_id);
+    human.client->send({{"type", "cancel"}, {"symbol", symbol}, {"order_id", order_id}});
+    // The same fence bots use after cancels.
+    human_sync_portfolio(human);
+    if (mm_) mm_turn({symbol});
+    return true;
+}
+
+void SeasonSimulator::read_human_maker_fill(std::size_t human_index, exchange::OrderId maker_order_id,
+                                            exchange::OrderId taker_order_id, exchange::Price price,
+                                            exchange::Qty qty) {
+    HumanParticipant& human = humans_.at(human_index);
+    nlohmann::json fill = human.client->expect("fill", human.name + " maker-side fill");
+    if (fill.at("order_id").get<exchange::OrderId>() != maker_order_id ||
+        fill.at("counterparty_id").get<exchange::OrderId>() != taker_order_id ||
+        fill.at("price").get<exchange::Price>() != price || fill.at("qty").get<exchange::Qty>() != qty) {
+        throw std::runtime_error("sim: human maker fill diverged from shadow book: " + fill.dump());
+    }
+    apply_human_portfolio_frame(human, human.client->expect("portfolio", "human maker post-fill portfolio"));
+    // The human is the maker here, so the trade fills on their resting order's
+    // side. Read it before reduce_human_open_order (which may erase the order).
+    const auto order_it = human.open_orders.find(maker_order_id);
+    if (order_it != human.open_orders.end()) {
+        note_human_fill(human, order_it->second.symbol, order_it->second.side, price, qty);
+    }
+    reduce_human_open_order(human_index, maker_order_id, qty);
+}
+
+void SeasonSimulator::note_human_fill(HumanParticipant& human, const custody::Symbol& symbol,
+                                      exchange::Side side, exchange::Price price, exchange::Qty qty) {
+    Lot& lot = human.lots[symbol];
+    const custody::Shares signed_qty = side == exchange::Side::Buy ? qty : -qty;
+    const custody::Cents fill_cost = custody::notional_cents(price, qty);
+    const bool same_direction = lot.qty == 0 || (lot.qty > 0) == (signed_qty > 0);
+    if (same_direction) {
+        // Opening or adding: accumulate cost, weighted average falls out of
+        // basis / |qty|.
+        lot.basis += fill_cost;
+        lot.qty += signed_qty;
+    } else {
+        const custody::Shares closing = std::min<custody::Shares>(qty, std::abs(lot.qty));
+        // Reduce basis proportionally for the closed portion (realized P&L is
+        // the price difference, which we don't need to track for display).
+        lot.basis -= custody::Cents(lot.basis * closing / std::abs(lot.qty));
+        lot.qty += signed_qty;
+        if (lot.qty == 0) {
+            lot.basis = 0;
+        } else if ((lot.qty > 0) != (signed_qty < 0)) {
+            // Flipped through zero: the remainder opens a fresh position at this
+            // fill's price.
+            const custody::Shares remainder = qty - closing;
+            lot.basis = custody::notional_cents(price, remainder);
+        }
+    }
+    if (lot.qty == 0) human.lots.erase(symbol);
+}
+
+void SeasonSimulator::reduce_human_open_order(std::size_t human_index, exchange::OrderId id,
+                                              exchange::Qty qty) {
+    HumanParticipant& human = humans_.at(human_index);
+    auto it = human.open_orders.find(id);
+    if (it == human.open_orders.end()) {
+        throw std::runtime_error("sim: fill against a human order the harness does not track");
+    }
+    it->second.remaining -= qty;
+    if (it->second.remaining <= 0) {
+        human.open_orders.erase(it);
+        human_order_index_.erase(id);
+    }
+}
+
+void SeasonSimulator::human_sync_portfolio(HumanParticipant& human) {
+    human.client->send({{"type", "get_portfolio"}});
+    apply_human_portfolio_frame(human, human.client->expect("portfolio", "syncing " + human.name));
+}
+
+void SeasonSimulator::apply_human_portfolio_frame(HumanParticipant& human, const nlohmann::json& frame) {
+    human.cash = frame.at("cash").get<custody::Cents>();
+    human.positions.clear();
+    for (const auto& row : frame.at("positions")) {
+        const auto qty = row.at("qty").get<custody::Shares>();
+        if (qty != 0) human.positions[row.at("symbol").get<custody::Symbol>()] = qty;
+    }
+}
+
+custody::AccountId SeasonSimulator::human_account(std::size_t human_index) const {
+    return humans_.at(human_index).account_id;
+}
+
+custody::Cents SeasonSimulator::human_cash(std::size_t human_index) const {
+    return humans_.at(human_index).cash;
+}
+
+const std::map<custody::Symbol, custody::Shares>& SeasonSimulator::human_positions(
+    std::size_t human_index) const {
+    return humans_.at(human_index).positions;
+}
+
+const std::map<exchange::OrderId, OpenOrder>& SeasonSimulator::human_open_orders(
+    std::size_t human_index) const {
+    return humans_.at(human_index).open_orders;
+}
+
+std::map<custody::Symbol, custody::Cents> SeasonSimulator::human_avg_costs(std::size_t human_index) const {
+    std::map<custody::Symbol, custody::Cents> out;
+    for (const auto& [symbol, lot] : humans_.at(human_index).lots) {
+        if (lot.qty != 0) out[symbol] = lot.basis / std::abs(lot.qty);
+    }
+    return out;
+}
+
+std::map<custody::Symbol, SeasonSimulator::TopOfBook> SeasonSimulator::top_of_book() const {
+    std::map<custody::Symbol, TopOfBook> out;
+    for (const auto& [symbol, book] : books_) {
+        out[symbol] = TopOfBook{book.best_bid(), book.best_ask()};
+    }
+    return out;
 }
 
 // --- season phases -------------------------------------------------------------
@@ -1098,7 +1452,7 @@ void SeasonSimulator::underwriter_step(std::uint32_t gameweek) {
 void SeasonSimulator::deliver_results(std::uint32_t gameweek) {
     // Public information broadcast: fixtures in id order, bots in fleet order,
     // so every private belief-noise draw happens in a fixed sequence.
-    const std::vector<custody::MatchResult> results = world_.results(gameweek);
+    const std::vector<custody::MatchResult> results = world_->results(gameweek);
     for (const custody::MatchResult& result : results) {
         const auto fixture = std::find_if(fixtures_.begin(), fixtures_.end(), [&](const custody::Fixture& f) {
             return f.fixture_id == result.fixture_id;
@@ -1121,6 +1475,8 @@ void SeasonSimulator::deliver_results(std::uint32_t gameweek) {
 void SeasonSimulator::settle_gameweek_dividends(std::uint32_t gameweek, GameweekStats& stats,
                                                 const std::vector<std::map<custody::Symbol, custody::Shares>>&
                                                     record_positions,
+                                                const std::vector<std::map<custody::Symbol, custody::Shares>>&
+                                                    human_record_positions,
                                                 custody::Cents pool_before) {
     // An INDEPENDENT dividend oracle: per-share amounts recomputed here from
     // the public results and the formula config (via the shared
@@ -1129,7 +1485,7 @@ void SeasonSimulator::settle_gameweek_dividends(std::uint32_t gameweek, Gameweek
     // what the real engine credited fails the season -- dividend correctness is
     // checked continuously.
     std::map<custody::Symbol, custody::Cents> dps;
-    for (const custody::MatchResult& result : world_.results(gameweek)) {
+    for (const custody::MatchResult& result : world_->results(gameweek)) {
         const auto fixture = std::find_if(fixtures_.begin(), fixtures_.end(), [&](const custody::Fixture& f) {
             return f.fixture_id == result.fixture_id;
         });
@@ -1164,6 +1520,9 @@ void SeasonSimulator::settle_gameweek_dividends(std::uint32_t gameweek, Gameweek
     if (pool_funded) {
         for (const auto& positions : record_positions) accumulate(positions);
         if (mm_) accumulate(mm_record_positions_);
+        // Humans share the same pool, so the oracle's haircut denominator must
+        // include their record-date rows or every verification below diverges.
+        for (const auto& positions : human_record_positions) accumulate(positions);
     }
     const custody::Cents pool_after_shorts = pool_before + total_short_collected;
     const bool pay_full = total_long_owed <= pool_after_shorts;
@@ -1230,43 +1589,166 @@ void SeasonSimulator::settle_gameweek_dividends(std::uint32_t gameweek, Gameweek
         mm_->engine->on_dividend(credited);
         stats.dividends += credited;
     }
+
+    // Humans hold through the same lock and are verified against the same
+    // oracle; the per-account amounts are kept for the UI's result view.
+    last_human_dividends_.clear();
+    for (std::size_t h = 0; h < humans_.size(); ++h) {
+        HumanParticipant& human = humans_[h];
+        const custody::Cents before = human.cash;
+        human_sync_portfolio(human);
+        const custody::Cents credited = human.cash - before;
+        verify_and_record(human_record_positions.at(h), credited, human.account_id, human.name);
+        stats.dividends += credited;
+        last_human_dividends_[human.account_id] = credited;
+    }
+}
+
+void SeasonSimulator::start() {
+    if (started_) return;
+    started_ = true;
+    server_thread_ = std::thread([this] { app_.server().run(); });
+    record_initial_events();
+    connect_and_sign_up_bots(app_.server().order_entry_ws_port());
+    // The market maker signs up AFTER the bots (so bot account ids are the
+    // same with or without it) and buys its opening inventory before any
+    // gameweek trades.
+    connect_and_sign_up_mm(app_.server().order_entry_ws_port());
+    seed_market_maker();
+    // The liquidator authenticates last (its reserved account is never a
+    // broker, so this doesn't perturb bot/MM account ids either way).
+    connect_and_authenticate_liquidator(app_.server().order_entry_ws_port());
+
+    // The closed-economy baseline: total system cash right after funding, once
+    // the seed IPO buys (conserving: cash moves buyer->house->pool) are done.
+    // Every gameweek boundary must still equal this when pool-funded.
+    initial_system_cash_ = app_.ledger().total_system_cash();
+}
+
+std::uint32_t SeasonSimulator::final_gameweek() const {
+    return config_.max_gameweeks == 0 ? world_->total_gameweeks()
+                                      : std::min(config_.max_gameweeks, world_->total_gameweeks());
+}
+
+void SeasonSimulator::begin_gameweek(std::uint32_t gw) {
+    window_stats_ = GameweekStats{};
+    window_stats_.gameweek = gw;
+    current_stats_ = &window_stats_;
+    current_gameweek_ = gw;
+
+    // The underwriter steps its stabilization schedule at the quiet top
+    // of the gameweek (before any trading), so its reprice/retire lands
+    // strictly before the round's first bot order.
+    underwriter_step(gw);
+}
+
+void SeasonSimulator::open_window(std::uint32_t gw) {
+    begin_gameweek(gw);
+    // The paced window trades at a fixed simulated instant one day before
+    // kickoff; wall time paces the rounds (the controller's cadence) and the
+    // sim clock only moves again at resolve. Headless run() instead steps
+    // through the pre-match days itself.
+    clock_.advance_to(kickoff_of(gw) - 86'400);
+}
+
+void SeasonSimulator::window_round(std::uint32_t gw) { trading_round(gw, /*reacting_to_results=*/false); }
+
+void SeasonSimulator::resolve_gameweek(std::uint32_t gw) {
+    const std::int64_t kickoff = kickoff_of(gw);
+
+    // Lock: the scheduler takes the record-date snapshot; the harness
+    // snapshots its own view of every participant's holdings for the oracle.
+    clock_.advance_to(kickoff - 60);
+    app_.scheduler().tick();
+    std::vector<std::map<custody::Symbol, custody::Shares>> record_positions;
+    record_positions.reserve(bots_.size());
+    for (const Bot& bot : bots_) record_positions.push_back(bot.positions);
+    if (mm_) mm_record_positions_ = mm_->positions;
+    std::vector<std::map<custody::Symbol, custody::Shares>> human_record_positions;
+    human_record_positions.reserve(humans_.size());
+    for (const HumanParticipant& human : humans_) human_record_positions.push_back(human.positions);
+
+    // Matches are played; results become public at the final whistle,
+    // beliefs update, and an event-driven reaction round trades on it.
+    clock_.advance_to(kickoff + config_.world.match_duration_s);
+    deliver_results(gw);
+    trading_round(gw, /*reacting_to_results=*/true);
+
+    // Payout, then verify every credited cent against the oracle. The
+    // pool balance is read BEFORE the payout tick: the closed-economy
+    // oracle reconstructs the engine's haircut from it plus this
+    // gameweek's short collections (see settle_gameweek_dividends).
+    clock_.advance_to(kickoff + kPastPayoutOffsetS);
+    const custody::Cents pool_before = app_.ledger().dividend_pool_balance();
+    app_.scheduler().tick();
+    settle_gameweek_dividends(gw, window_stats_, record_positions, human_record_positions, pool_before);
+    // A dividend debit can itself push a short holder into breach
+    // (2.5) -- act on it now rather than waiting for the next
+    // gameweek's first trading round.
+    process_liquidations();
+
+    // The scrub bar's natural stop: gameweek N is fully
+    // settled -- results delivered, every dividend paid and verified.
+    if (config_.recording != nullptr) {
+        config_.recording->append(observer::gameweek_boundary_event(
+            clock_.now(), gw, app_.ledger().dividend_pool_balance()));
+        capture_ledger_truth(gw, /*after_relegation=*/false);
+    }
+
+    // The closed-economy invariant:
+    // Σ(all account cash) + pool is conserved through every fee and
+    // dividend, so at each settled gameweek it must still equal the
+    // baseline. Checked only in the closed economy (the open economy
+    // mints unfunded dividend money each gameweek by design).
+    if (config_.economy.pool_funded_dividends &&
+        app_.ledger().total_system_cash() != initial_system_cash_) {
+        cash_conserved_ = false;
+    }
+
+    // Sample the MM's inventory value and a market index for the
+    // directional-exposure metric (their period changes are correlated
+    // at the end). Inventory value only -- excluding cash/dividends --
+    // so the signal is purely "how directional is its book".
+    if (mm_) {
+        custody::Cents mm_holdings = 0;
+        for (const auto& [symbol, qty] : mm_->positions) {
+            mm_holdings += custody::notional_cents(last_trade_.at(symbol), qty);
+        }
+        mm_holdings_samples_.push_back(mm_holdings);
+        double index = 0.0;
+        std::size_t n = 0;
+        for (const auto& club : config_.clubs) {
+            const exchange::Price open = custody::opening_price(club, config_.listing);
+            if (open > 0) {
+                index += static_cast<double>(last_trade_.at(club.symbol)) / static_cast<double>(open);
+                ++n;
+            }
+        }
+        market_index_samples_.push_back(n > 0 ? index / static_cast<double>(n) : 0.0);
+    }
+
+    window_stats_.closing_price = last_trade_;
+    for (const auto& [symbol, book] : books_) window_stats_.resting_orders[symbol] = book.resting_order_count();
+    std::ostringstream progress;
+    progress << "gw" << gw << ": trades=" << window_stats_.trades << " volume=" << window_stats_.volume
+             << " dividends=" << window_stats_.dividends;
+    log_line(progress.str());
+    current_stats_ = nullptr;
+    per_gameweek_.push_back(std::move(window_stats_));
+    gameweeks_resolved_ = gw;
+}
+
+SeasonReport SeasonSimulator::finish() {
+    return finalize(gameweeks_resolved_, std::move(per_gameweek_));
 }
 
 SeasonReport SeasonSimulator::run() {
-    server_thread_ = std::thread([this] { app_.server().run(); });
     try {
-        record_initial_events();
-        connect_and_sign_up_bots(app_.server().order_entry_ws_port());
-        // The market maker signs up AFTER the bots (so bot account ids are the
-        // same with or without it) and buys its opening inventory before any
-        // gameweek trades.
-        connect_and_sign_up_mm(app_.server().order_entry_ws_port());
-        seed_market_maker();
-        // The liquidator authenticates last (its reserved account is never a
-        // broker, so this doesn't perturb bot/MM account ids either way).
-        connect_and_authenticate_liquidator(app_.server().order_entry_ws_port());
-
-        // The closed-economy baseline: total system cash right after funding, once
-        // the seed IPO buys (conserving: cash moves buyer->house->pool) are done.
-        // Every gameweek boundary must still equal this when pool-funded.
-        initial_system_cash_ = app_.ledger().total_system_cash();
-
-        const std::uint32_t last_gw =
-            config_.max_gameweeks == 0 ? world_.total_gameweeks()
-                                       : std::min(config_.max_gameweeks, world_.total_gameweeks());
-
-        std::vector<GameweekStats> per_gameweek;
+        start();
+        const std::uint32_t last_gw = final_gameweek();
         for (std::uint32_t gw = 1; gw <= last_gw; ++gw) {
-            GameweekStats stats;
-            stats.gameweek = gw;
-            current_stats_ = &stats;
-            current_gameweek_ = gw;
+            begin_gameweek(gw);
             const std::int64_t kickoff = kickoff_of(gw);
-
-            // The underwriter steps its stabilization schedule at the quiet top
-            // of the gameweek (before any trading), so its reprice/retire lands
-            // strictly before the round's first bot order.
-            underwriter_step(gw);
 
             // Daily reassessment rounds before the gameweek locks.
             for (int day = config_.pre_match_trading_days; day >= 1; --day) {
@@ -1274,84 +1756,9 @@ SeasonReport SeasonSimulator::run() {
                 trading_round(gw, /*reacting_to_results=*/false);
             }
 
-            // Lock: the scheduler takes the record-date snapshot; the harness
-            // snapshots its own view of every bot's holdings for the oracle.
-            clock_.advance_to(kickoff - 60);
-            app_.scheduler().tick();
-            std::vector<std::map<custody::Symbol, custody::Shares>> record_positions;
-            record_positions.reserve(bots_.size());
-            for (const Bot& bot : bots_) record_positions.push_back(bot.positions);
-            if (mm_) mm_record_positions_ = mm_->positions;
-
-            // Matches are played; results become public at the final whistle,
-            // beliefs update, and an event-driven reaction round trades on it.
-            clock_.advance_to(kickoff + config_.world.match_duration_s);
-            deliver_results(gw);
-            trading_round(gw, /*reacting_to_results=*/true);
-
-            // Payout, then verify every credited cent against the oracle. The
-            // pool balance is read BEFORE the payout tick: the closed-economy
-            // oracle reconstructs the engine's haircut from it plus this
-            // gameweek's short collections (see settle_gameweek_dividends).
-            clock_.advance_to(kickoff + kPastPayoutOffsetS);
-            const custody::Cents pool_before = app_.ledger().dividend_pool_balance();
-            app_.scheduler().tick();
-            settle_gameweek_dividends(gw, stats, record_positions, pool_before);
-            // A dividend debit can itself push a short holder into breach
-            // (2.5) -- act on it now rather than waiting for the next
-            // gameweek's first trading round.
-            process_liquidations();
-
-            // The scrub bar's natural stop: gameweek N is fully
-            // settled -- results delivered, every dividend paid and verified.
-            if (config_.recording != nullptr) {
-                config_.recording->append(observer::gameweek_boundary_event(
-                    clock_.now(), gw, app_.ledger().dividend_pool_balance()));
-                capture_ledger_truth(gw, /*after_relegation=*/false);
-            }
-
-            // The closed-economy invariant:
-            // Σ(all account cash) + pool is conserved through every fee and
-            // dividend, so at each settled gameweek it must still equal the
-            // baseline. Checked only in the closed economy (the open economy
-            // mints unfunded dividend money each gameweek by design).
-            if (config_.economy.pool_funded_dividends &&
-                app_.ledger().total_system_cash() != initial_system_cash_) {
-                cash_conserved_ = false;
-            }
-
-            // Sample the MM's inventory value and a market index for the
-            // directional-exposure metric (their period changes are correlated
-            // at the end). Inventory value only -- excluding cash/dividends --
-            // so the signal is purely "how directional is its book".
-            if (mm_) {
-                custody::Cents mm_holdings = 0;
-                for (const auto& [symbol, qty] : mm_->positions) {
-                    mm_holdings += custody::notional_cents(last_trade_.at(symbol), qty);
-                }
-                mm_holdings_samples_.push_back(mm_holdings);
-                double index = 0.0;
-                std::size_t n = 0;
-                for (const auto& club : config_.clubs) {
-                    const exchange::Price open = custody::opening_price(club, config_.listing);
-                    if (open > 0) {
-                        index += static_cast<double>(last_trade_.at(club.symbol)) / static_cast<double>(open);
-                        ++n;
-                    }
-                }
-                market_index_samples_.push_back(n > 0 ? index / static_cast<double>(n) : 0.0);
-            }
-
-            stats.closing_price = last_trade_;
-            for (const auto& [symbol, book] : books_) stats.resting_orders[symbol] = book.resting_order_count();
-            std::ostringstream progress;
-            progress << "gw" << gw << ": trades=" << stats.trades << " volume=" << stats.volume
-                     << " dividends=" << stats.dividends;
-            log_line(progress.str());
-            current_stats_ = nullptr;
-            per_gameweek.push_back(std::move(stats));
+            resolve_gameweek(gw);
         }
-        return finalize(last_gw, std::move(per_gameweek));
+        return finish();
     } catch (...) {
         current_stats_ = nullptr;
         shutdown();
@@ -1371,7 +1778,7 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
     // The final table and the relegation set come from PUBLIC results only.
     std::vector<custody::MatchResult> all_results;
     for (std::uint32_t gw = 1; gw <= gameweeks_played; ++gw) {
-        const auto gw_results = world_.results(gw);
+        const auto gw_results = world_->results(gw);
         all_results.insert(all_results.end(), gw_results.begin(), gw_results.end());
     }
     report.final_table = league_table(fixtures_, all_results);
@@ -1477,9 +1884,12 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
         if (mm_ && row.id == mm_->account_id) continue;  // the MM is reported separately (2.6)
         const auto bot = std::find_if(bots_.begin(), bots_.end(),
                                       [&](const Bot& b) { return b.account_id == row.id; });
+        const bool is_human =
+            std::any_of(humans_.begin(), humans_.end(),
+                        [&](const HumanParticipant& h) { return h.account_id == row.id; });
         BotStanding standing;
         standing.name = row.broker_name;
-        standing.archetype = bot != bots_.end() ? bot->spec.archetype : "";
+        standing.archetype = bot != bots_.end() ? bot->spec.archetype : (is_human ? "human" : "");
         standing.cash = app_.ledger().cash(row.id);
         standing.net_worth = row.net_worth;
         report.leaderboard.push_back(std::move(standing));
@@ -1505,6 +1915,9 @@ SeasonReport SeasonSimulator::finalize(std::uint32_t gameweeks_played,
 void SeasonSimulator::shutdown() {
     for (Bot& bot : bots_) {
         if (bot.client) bot.client->close();
+    }
+    for (HumanParticipant& human : humans_) {
+        if (human.client) human.client->close();
     }
     if (mm_ && mm_->client) mm_->client->close();
     if (liquidation_ && liquidation_->client) liquidation_->client->close();

@@ -61,13 +61,26 @@ AccountRegistry::AccountRegistry(PersistentStore& store, CustodyLedger& ledger, 
 }
 
 SignupResult AccountRegistry::signup(const std::string& broker_name) {
+    return create_account(broker_name, std::nullopt);
+}
+
+SignupResult AccountRegistry::signup(const std::string& broker_name, Cents starting_cash) {
+    return create_account(broker_name, starting_cash);
+}
+
+SignupResult AccountRegistry::create_account(const std::string& broker_name,
+                                             std::optional<Cents> explicit_cash) {
     Account account;
     std::string token = generate_token();
-    Cents funding = starting_cash_;
+    Cents funding = explicit_cash.value_or(starting_cash_);
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (signups_ < starting_cash_schedule_.size()) funding = starting_cash_schedule_[signups_];
-        ++signups_;
+        // An explicit-amount signup neither reads nor consumes a schedule
+        // slot, so an interleaved human never shifts a scheduled broker's draw.
+        if (!explicit_cash) {
+            if (signups_ < starting_cash_schedule_.size()) funding = starting_cash_schedule_[signups_];
+            ++signups_;
+        }
         account = Account{++next_id_, broker_name, funding};
         store_.upsert_account(account, fnv1a_hex(token));
         accounts_.emplace(account.id, StoredAccount{account, fnv1a_hex(token)});
