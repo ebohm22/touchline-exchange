@@ -60,17 +60,23 @@ The matching engine has not changed since phase 1.
     the season one gameweek at a time.
 
 ```mermaid
-flowchart TB
-  tcp["Scripts<br/>(TCP, JSON lines)"] --> oe["TCP order entry"]
-  web["Browser"] --> gw["WebSocket gateway<br/>auth · validation · share reservation"]
-  bots["Bots · market maker · liquidator"] --> gw
+flowchart LR
+  subgraph clients [Clients]
+    direction TB
+    tcp["Scripts<br/>TCP, JSON lines"]
+    web["Browser"]
+    bots["Bots · market maker<br/>· liquidator"]
+  end
+  tcp --> oe["TCP order entry"]
+  web --> gw["WebSocket gateway<br/>auth · validation<br/>share reservation"]
+  bots --> gw
   oe --> router["OrderRouter"]
   gw --> router
-  router --> actors["One actor thread per symbol,<br/>each owning a MatchingEngine"]
-  actors --> md["Market-data publisher<br/>snapshot + increments"]
-  md --> web
-  gw <--> ledger["Custody ledger<br/>cash · positions · margin · dividends"]
-  sim["Season simulator"] --> rec["Season recording"] --> obs["Observer feed and dashboard"]
+  router --> actors["One actor thread<br/>per symbol, each owning<br/>a MatchingEngine"]
+  actors --> md["Market-data feed<br/>WebSocket snapshot<br/>+ increments"]
+  gw <--> ledger["Custody ledger<br/>cash · positions<br/>margin · dividends"]
+  sim["Season simulator"] -. runs .-> bots
+  sim --> rec["Season recording"] --> obs["Observer feed<br/>and dashboard"]
 ```
 
 ## Design notes worth reading
